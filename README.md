@@ -1,6 +1,6 @@
 # @suree33/dsh-plugins
 
-DeepSeek Harness（DSH）向けプラグインのモノレポです。
+DeepSeek Harness（DSH）向けプラグインのモノレポ。
 
 ## プラグイン
 
