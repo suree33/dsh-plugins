@@ -5,6 +5,7 @@ import {
   isTargetOrigin,
   normalizeMetadata,
   shouldArchive,
+  visibleChangeRequestUrls,
 } from "./auto-archive.js";
 
 const ACTIVE_SESSION_ERROR = "WorkspaceActiveSessionError";
@@ -28,24 +29,36 @@ const archivedSuffix = (archivedIds) => {
   return ` (${shown}, … (+${remaining} more))`;
 };
 
-const readCachedMetadata = async (record, context) => {
+const isRecord = (value) =>
+  Object.prototype.toString.call(value) === "[object Object]";
+
+const normalizeSnapshot = (raw) => {
+  const snapshot = isRecord(raw) ? raw : {};
+
+  return {
+    metadata: normalizeMetadata(snapshot.metadata),
+    changeRequests: visibleChangeRequestUrls(snapshot.changeRequests),
+  };
+};
+
+const readCachedSnapshot = async (record, context) => {
   try {
     const raw =
       record.live === true
-        ? await context.getLiveMetadata(record.header.id)
-        : await context.getCachedMetadata(record.header);
+        ? await context.getLiveSnapshot(record.header.id)
+        : await context.getCachedSnapshot(record.header);
 
-    return { metadata: normalizeMetadata(raw) };
+    return { snapshot: normalizeSnapshot(raw) };
   } catch (error) {
     return context.stopped() ? { stopped: true } : { error };
   }
 };
 
-const readObservedMetadata = async (sessionId, context) => {
+const readObservedSnapshot = async (sessionId, context) => {
   try {
-    const raw = await context.observeMetadata(sessionId, context.signal);
+    const raw = await context.observeSnapshot(sessionId, context.signal);
 
-    return { metadata: normalizeMetadata(raw) };
+    return { snapshot: normalizeSnapshot(raw) };
   } catch (error) {
     return context.stopped() ? { stopped: true } : { error };
   }
@@ -72,47 +85,47 @@ const handleReadFailure = (result, sessionId, context, state) => {
   return true;
 };
 
-const needsLegacyObservation = (record, header, metadata, context) =>
-  metadata === undefined &&
+const needsLegacyObservation = (record, header, snapshot, context) =>
+  snapshot.metadata === undefined &&
   record.live !== true &&
   Number.isFinite(header.createdAt) &&
-  context.now() - header.createdAt >= context.inactivityDays * DAY_MS;
+  context.now() - header.createdAt >= context.reachableDays * DAY_MS;
 
-const resolveActivity = async (record, context, state) => {
+const resolveSnapshot = async (record, context, state) => {
   const { header } = record;
-  const cachedResult = await readCachedMetadata(record, context);
+  const cachedResult = await readCachedSnapshot(record, context);
 
   if (handleReadFailure(cachedResult, header.id, context, state)) {
     return null;
   }
 
-  if (needsLegacyObservation(record, header, cachedResult.metadata, context)) {
-    const observed = await readObservedMetadata(header.id, context);
+  if (needsLegacyObservation(record, header, cachedResult.snapshot, context)) {
+    const observed = await readObservedSnapshot(header.id, context);
 
     if (handleReadFailure(observed, header.id, context, state)) {
       return null;
     }
 
-    if (observed.metadata === undefined) {
+    if (observed.snapshot.metadata === undefined) {
       state.skippedUnknown += 1;
 
       return null;
     }
 
-    return observed.metadata.blank
+    return observed.snapshot.metadata.blank
       ? null
-      : { metadata: observed.metadata, exactKnown: true };
+      : { exactKnown: true, snapshot: observed.snapshot };
   }
 
-  if (cachedResult.metadata === undefined) {
+  if (cachedResult.snapshot.metadata === undefined) {
     state.skippedUnknown += 1;
 
     return null;
   }
 
-  return cachedResult.metadata.blank
+  return cachedResult.snapshot.metadata.blank
     ? null
-    : { metadata: cachedResult.metadata, exactKnown: false };
+    : { exactKnown: false, snapshot: cachedResult.snapshot };
 };
 
 const maybePruneGrace = async (sessionId, metadata, context) => {
@@ -127,24 +140,125 @@ const maybePruneGrace = async (sessionId, metadata, context) => {
   }
 };
 
-const confirmActivity = async (sessionId, activity, context, state) => {
+const confirmSnapshot = async (sessionId, activity, context, state) => {
   if (activity.exactKnown) {
-    return activity.metadata;
+    return activity.snapshot;
   }
 
-  const observed = await readObservedMetadata(sessionId, context);
+  const observed = await readObservedSnapshot(sessionId, context);
 
   if (handleReadFailure(observed, sessionId, context, state)) {
     return null;
   }
 
-  if (observed.metadata === undefined) {
+  if (observed.snapshot.metadata === undefined) {
     state.skippedUnknown += 1;
 
     return null;
   }
 
-  return observed.metadata;
+  return observed.snapshot;
+};
+
+const isArchiveCandidate = (sessionId, header, snapshot, context) => {
+  const graceAt = context.getGraceAt(sessionId);
+  const now = context.now();
+
+  const normalEligible = shouldArchive({
+    header,
+    now,
+    archived: false,
+    inactivityDays: context.inactivityDays,
+    metadata: snapshot.metadata,
+    pinned: false,
+    unarchivedAt: graceAt,
+  });
+
+  if (normalEligible) {
+    return true;
+  }
+
+  if (context.mergedInactivityDays === null) {
+    return false;
+  }
+
+  if (
+    snapshot.changeRequests !== undefined &&
+    snapshot.changeRequests.length === 0
+  ) {
+    return false;
+  }
+
+  return shouldArchive({
+    header,
+    now,
+    archived: false,
+    inactivityDays: context.mergedInactivityDays,
+    metadata: snapshot.metadata,
+    pinned: false,
+    unarchivedAt: graceAt,
+  });
+};
+
+const checkAllChangeRequestsMerged = async (sessionId, snapshot, context) => {
+  const urls = snapshot.changeRequests;
+
+  if (urls === undefined || urls.length === 0) {
+    return false;
+  }
+
+  try {
+    return (
+      (await context.areAllChangeRequestsMerged(urls, context.signal)) === true
+    );
+  } catch (error) {
+    if (!context.stopped()) {
+      context.logger?.warn?.(
+        `auto-archive: could not check change requests for session "${sessionId}": ${describeError(error)}`
+      );
+    }
+
+    return false;
+  }
+};
+
+const isArchiveDecision = async (sessionId, header, snapshot, context) => {
+  const graceAt = context.getGraceAt(sessionId);
+  const now = context.now();
+
+  if (
+    shouldArchive({
+      header,
+      now,
+      archived: false,
+      inactivityDays: context.inactivityDays,
+      metadata: snapshot.metadata,
+      pinned: false,
+      unarchivedAt: graceAt,
+    })
+  ) {
+    return true;
+  }
+
+  if (context.mergedInactivityDays === null) {
+    return false;
+  }
+
+  const oldEnoughForMerged = shouldArchive({
+    header,
+    now,
+    archived: false,
+    inactivityDays: context.mergedInactivityDays,
+    metadata: snapshot.metadata,
+    pinned: false,
+    unarchivedAt: graceAt,
+  });
+
+  if (!oldEnoughForMerged) {
+    return false;
+  }
+
+  return await checkAllChangeRequestsMerged(sessionId, snapshot, context);
 };
 
 const archiveRecord = async (sessionId, context, state) => {
@@ -178,46 +292,26 @@ const scanSession = async (record, context, state) => {
     return;
   }
 
-  const activity = await resolveActivity(record, context, state);
+  const activity = await resolveSnapshot(record, context, state);
 
   if (activity === null) {
     return;
   }
 
-  await maybePruneGrace(sessionId, activity.metadata, context);
+  await maybePruneGrace(sessionId, activity.snapshot.metadata, context);
 
-  if (
-    !shouldArchive({
-      header,
-      inactivityDays: context.inactivityDays,
-      metadata: activity.metadata,
-      archived: false,
-      pinned: false,
-      unarchivedAt: context.getGraceAt(sessionId),
-      now: context.now(),
-    })
-  ) {
+  if (!isArchiveCandidate(sessionId, header, activity.snapshot, context)) {
     return;
   }
 
-  // WARNING: confirm activity from the log before archiving; a stale cached checkpoint can archive a recently used Session.
-  const exact = await confirmActivity(sessionId, activity, context, state);
+  // WARNING: confirm exact activity and change request bindings from the log before archiving; stale checkpoints can archive a recently used Session or one with an open change request.
+  const exact = await confirmSnapshot(sessionId, activity, context, state);
 
   if (exact === null) {
     return;
   }
 
-  if (
-    !shouldArchive({
-      header,
-      inactivityDays: context.inactivityDays,
-      metadata: exact,
-      archived: false,
-      pinned: false,
-      unarchivedAt: context.getGraceAt(sessionId),
-      now: context.now(),
-    })
-  ) {
+  if (!(await isArchiveDecision(sessionId, header, exact, context))) {
     return;
   }
 
@@ -238,16 +332,18 @@ const scanSession = async (record, context, state) => {
 
 /**
  * Scan the live-preferred Session corpus once.
- * @param options - Service-facing callbacks, threshold, clock, cancellation, and logger.
+ * @param options - Service-facing callbacks, thresholds, clock, cancellation, and logger.
  * @returns Counts and the Session ids archived during this scan.
  */
 export const scanSessions = async ({
   inactivityDays,
+  mergedInactivityDays,
   now = Date.now,
   listSessions,
-  getLiveMetadata,
-  getCachedMetadata,
-  observeMetadata,
+  getLiveSnapshot,
+  getCachedSnapshot,
+  observeSnapshot,
+  areAllChangeRequestsMerged,
   getArchivedSessionIds,
   getPinnedSessionIds,
   getGraceAt,
@@ -261,6 +357,16 @@ export const scanSessions = async ({
   const archived = new Set(getArchivedSessionIds());
   const pinned = new Set(getPinnedSessionIds());
 
+  const normalizedMergedDays =
+    Number.isFinite(mergedInactivityDays) && mergedInactivityDays > 0
+      ? mergedInactivityDays
+      : null;
+
+  const reachableDays =
+    normalizedMergedDays !== null && normalizedMergedDays < inactivityDays
+      ? normalizedMergedDays
+      : inactivityDays;
+
   const state = {
     scanned: 0,
     archivedIds: [],
@@ -272,10 +378,12 @@ export const scanSessions = async ({
 
   const context = {
     inactivityDays,
+    reachableDays,
     now,
-    getLiveMetadata,
-    getCachedMetadata,
-    observeMetadata,
+    getLiveSnapshot,
+    getCachedSnapshot,
+    observeSnapshot,
+    areAllChangeRequestsMerged,
     getArchivedSessionIds,
     getPinnedSessionIds,
     getGraceAt,
@@ -286,6 +394,7 @@ export const scanSessions = async ({
     archived,
     pinned,
     stopped,
+    mergedInactivityDays: normalizedMergedDays,
   };
 
   for (const record of records) {

@@ -4,6 +4,9 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 /** Default number of full days without human input before archiving. */
 export const DEFAULT_INACTIVITY_DAYS = 3;
 
+/** Default number of full days without human input before archiving when all linked change requests are merged. */
+export const DEFAULT_MERGED_INACTIVITY_DAYS = 1;
+
 /** Default minutes between scans. */
 export const DEFAULT_SCAN_INTERVAL_MINUTES = 60;
 
@@ -13,6 +16,12 @@ export const MIN_INACTIVITY_DAYS = 1;
 /** Largest configurable inactivity period, in days. */
 export const MAX_INACTIVITY_DAYS = 365;
 
+/** Smallest configurable merged inactivity period, in days. */
+export const MIN_MERGED_INACTIVITY_DAYS = 1;
+
+/** Largest configurable merged inactivity period, in days. */
+export const MAX_MERGED_INACTIVITY_DAYS = 365;
+
 /** Smallest configurable scan interval, in minutes. */
 export const MIN_SCAN_INTERVAL_MINUTES = 5;
 
@@ -21,6 +30,9 @@ export const MAX_SCAN_INTERVAL_MINUTES = 1440;
 
 const isRecord = (value) =>
   Object.prototype.toString.call(value) === "[object Object]";
+
+const isString = (value) =>
+  Object.prototype.toString.call(value) === "[object String]";
 
 /**
  * Validate and normalize the `sessionListMetadata` projection value.
@@ -35,6 +47,46 @@ export const normalizeMetadata = (metadata) => {
   const validPrompt = lastPromptAt === null || Number.isFinite(lastPromptAt);
 
   return validBlank && validPrompt ? { blank, lastPromptAt } : undefined;
+};
+
+const isValidDays = (days) => Number.isFinite(days) && days > 0;
+
+const isValidChangeRequestBinding = (binding) => {
+  if (!isRecord(binding)) {
+    return false;
+  }
+
+  const validUrl = isString(binding.url) && binding.url.length > 0;
+
+  const validDismissed =
+    binding.dismissed === true || binding.dismissed === false;
+
+  return validUrl && validDismissed;
+};
+
+/**
+ * Read the URLs of the change requests visibly bound to a Session.
+ * @param bindings - The `forgeChangeRequests` projection value, or `undefined` when it could not be read.
+ * @returns The non-dismissed URLs in binding order, or `undefined` when the value is not a valid binding list.
+ */
+export const visibleChangeRequestUrls = (bindings) => {
+  const urls = [];
+  let valid = Array.isArray(bindings);
+
+  if (valid) {
+    for (const binding of bindings) {
+      if (!isValidChangeRequestBinding(binding)) {
+        valid = false;
+        break;
+      }
+
+      if (!binding.dismissed) {
+        urls.push(binding.url);
+      }
+    }
+  }
+
+  return valid ? urls : undefined;
 };
 
 /**
@@ -65,9 +117,10 @@ export const lastActivityAt = (createdAt, metadata, unarchivedAt) => {
 
 /**
  * Decide whether one Session should be auto-archived now.
- * @param options - Header, activity metadata, registry flags, grace timestamp, clock, and threshold.
+ * @param options - Header, activity metadata, registry flags, grace timestamp, clock, and thresholds.
+ *   When every linked change request is merged, the earlier of the normal and merged thresholds applies.
  * @returns `true` only when the Session is an unarchived, unpinned, non-blank ordinary Session
- *   whose last activity is at least the configured number of days ago.
+ *   whose last activity is at least the configured (or merged) number of days ago.
  */
 export const shouldArchive = ({
   header,
@@ -77,6 +130,8 @@ export const shouldArchive = ({
   unarchivedAt,
   now,
   inactivityDays,
+  mergedInactivityDays,
+  allChangeRequestsMerged,
 }) => {
   if (archived === true || pinned === true) {
     return false;
@@ -100,12 +155,19 @@ export const shouldArchive = ({
     return false;
   }
 
-  if (!Number.isFinite(inactivityDays) || inactivityDays <= 0) {
+  if (!isValidDays(inactivityDays)) {
     return false;
   }
 
+  const mergedApplies =
+    allChangeRequestsMerged === true && isValidDays(mergedInactivityDays);
+
+  const thresholdDays = mergedApplies
+    ? Math.min(inactivityDays, mergedInactivityDays)
+    : inactivityDays;
+
   return (
     now - lastActivityAt(header.createdAt, activity, unarchivedAt) >=
-    inactivityDays * DAY_MS
+    thresholdDays * DAY_MS
   );
 };

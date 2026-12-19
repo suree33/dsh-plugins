@@ -5,10 +5,13 @@ import test from "node:test";
 
 import {
   DEFAULT_INACTIVITY_DAYS,
+  DEFAULT_MERGED_INACTIVITY_DAYS,
   DEFAULT_SCAN_INTERVAL_MINUTES,
   MAX_INACTIVITY_DAYS,
+  MAX_MERGED_INACTIVITY_DAYS,
   MAX_SCAN_INTERVAL_MINUTES,
   MIN_INACTIVITY_DAYS,
+  MIN_MERGED_INACTIVITY_DAYS,
   MIN_SCAN_INTERVAL_MINUTES,
 } from "../lib/auto-archive.js";
 
@@ -72,12 +75,15 @@ test("client validation constants match the shared Host bounds", () => {
   };
 
   assert.equal(constant("DEFAULT_DAYS"), DEFAULT_INACTIVITY_DAYS);
+  assert.equal(constant("DEFAULT_MERGED_DAYS"), DEFAULT_MERGED_INACTIVITY_DAYS);
   assert.equal(
     constant("DEFAULT_INTERVAL_MINUTES"),
     DEFAULT_SCAN_INTERVAL_MINUTES
   );
   assert.equal(constant("MIN_DAYS"), MIN_INACTIVITY_DAYS);
   assert.equal(constant("MAX_DAYS"), MAX_INACTIVITY_DAYS);
+  assert.equal(MIN_INACTIVITY_DAYS, MIN_MERGED_INACTIVITY_DAYS);
+  assert.equal(MAX_INACTIVITY_DAYS, MAX_MERGED_INACTIVITY_DAYS);
   assert.equal(constant("MIN_INTERVAL"), MIN_SCAN_INTERVAL_MINUTES);
   assert.equal(constant("MAX_INTERVAL"), MAX_SCAN_INTERVAL_MINUTES);
 });
