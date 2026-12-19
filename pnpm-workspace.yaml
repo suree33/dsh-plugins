@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+
+# DSH supplies these peer dependencies at runtime. The workspace does not
+# mirror them locally, so tests and checks must stay runnable without them.
+autoInstallPeers: false
