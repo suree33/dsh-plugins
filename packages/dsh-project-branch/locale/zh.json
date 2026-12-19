@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "项目与分支",
+    "description": "在消息输入框下方显示当前项目名称和 Git 分支名称。分支从检出目录的 HEAD 文件读取，在 DSH 之外切换分支后显示也会更新；在 linked worktree 中显示该 worktree 的分支。非 Git 项目只显示项目名称。"
+  }
+}
