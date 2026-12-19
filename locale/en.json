@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session auto-archive",
+    "description": "Archives ordinary sessions after a configurable period without activity. Archives remain restorable; pinned sessions, running work, and active schedules are skipped. The inactivity period and scan interval are configurable, and archiving may remove a clean worktree created by the session."
+  }
+}
