@@ -29,8 +29,14 @@ jobs:
           cache: true
           require-lockfile: true
 
-      - name: Run checks
-        run: pnpm check
+      - name: Lint
+        run: pnpm lint
+
+      - name: Check formatting
+        run: pnpm fmt:check
+
+      - name: Run tests
+        run: pnpm test
 
       - name: Check published package contents
         run: pnpm pack:check

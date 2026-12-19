@@ -39,8 +39,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "test": "node --test",
-    "check": "node --check index.js && node --check client.js && node --test",
+    "test": "node --check index.js && node --check client.js && node --test",
     "pack:check": "npm pack --dry-run"
   },
   "peerDependencies": {

@@ -19,7 +19,6 @@
     "fmt": "oxfmt --write",
     "fmt:check": "oxfmt --check",
     "test": "node --test test/*.test.js && pnpm -r --if-present test",
-    "check": "pnpm lint && pnpm fmt:check && pnpm -r --if-present check && node --test test/*.test.js",
     "pack:check": "pnpm -r --if-present pack:check"
   },
   "devDependencies": {
