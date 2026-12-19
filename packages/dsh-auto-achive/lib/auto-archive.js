@@ -1,9 +1,3 @@
-/**
- * Pure decision rules for deciding which Sessions the auto-archive scanner
- * may archive. Kept free of DeepSeek Harness imports so the rules can be
- * tested with Node's built-in test runner.
- */
-
 /** Milliseconds in one day. */
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -25,26 +19,22 @@ export const MIN_SCAN_INTERVAL_MINUTES = 5;
 /** Largest configurable scan interval, in minutes. */
 export const MAX_SCAN_INTERVAL_MINUTES = 1440;
 
+const isRecord = (value) =>
+  Object.prototype.toString.call(value) === "[object Object]";
+
 /**
  * Validate and normalize the `sessionListMetadata` projection value.
  * @param metadata - Projection value from `getListMetadata` or the projection cache.
  * @returns The usable `{ blank, lastPromptAt }` value, or `undefined` when the value cannot be trusted.
  */
 export const normalizeMetadata = (metadata) => {
-  if (metadata === null || typeof metadata !== "object") {
-    return;
-  }
-  const { blank, lastPromptAt } = metadata;
-  if (blank !== true && blank !== false) {
-    return;
-  }
-  if (
-    lastPromptAt !== null &&
-    (typeof lastPromptAt !== "number" || !Number.isFinite(lastPromptAt))
-  ) {
-    return;
-  }
-  return { blank, lastPromptAt };
+  const record = isRecord(metadata) ? metadata : {};
+  const { blank, lastPromptAt } = record;
+  const validBlank = blank === true || blank === false;
+
+  const validPrompt = lastPromptAt === null || Number.isFinite(lastPromptAt);
+
+  return validBlank && validPrompt ? { blank, lastPromptAt } : undefined;
 };
 
 /**
@@ -65,12 +55,11 @@ export const isTargetOrigin = (origin) =>
  */
 export const lastActivityAt = (createdAt, metadata, unarchivedAt) => {
   const promptAt = metadata?.lastPromptAt;
+
   return Math.max(
-    typeof createdAt === "number" && Number.isFinite(createdAt) ? createdAt : 0,
-    typeof promptAt === "number" && Number.isFinite(promptAt) ? promptAt : 0,
-    typeof unarchivedAt === "number" && Number.isFinite(unarchivedAt)
-      ? unarchivedAt
-      : 0
+    Number.isFinite(createdAt) ? createdAt : 0,
+    Number.isFinite(promptAt) ? promptAt : 0,
+    Number.isFinite(unarchivedAt) ? unarchivedAt : 0
   );
 };
 
@@ -92,26 +81,29 @@ export const shouldArchive = ({
   if (archived === true || pinned === true) {
     return false;
   }
-  if (header === null || typeof header !== "object") {
+
+  if (!isRecord(header)) {
     return false;
   }
+
   if (!isTargetOrigin(header.origin)) {
     return false;
   }
+
   const activity = normalizeMetadata(metadata);
+
   if (activity === undefined || activity.blank) {
     return false;
   }
-  if (typeof now !== "number" || !Number.isFinite(now)) {
+
+  if (!Number.isFinite(now)) {
     return false;
   }
-  if (
-    typeof inactivityDays !== "number" ||
-    !Number.isFinite(inactivityDays) ||
-    inactivityDays <= 0
-  ) {
+
+  if (!Number.isFinite(inactivityDays) || inactivityDays <= 0) {
     return false;
   }
+
   return (
     now - lastActivityAt(header.createdAt, activity, unarchivedAt) >=
     inactivityDays * DAY_MS

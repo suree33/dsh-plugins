@@ -26,7 +26,7 @@ test("package manifest declares the bundle, client, and exported resources", () 
   assert.equal(pkg.exports?.["."], "./index.js");
   assert.equal(pkg.exports?.["./client"], "./client.js");
   assert.equal(pkg.exports?.["./icon"], "./icon.svg");
-  assert.equal(typeof pkg.engines?.dsh, "string");
+  assert.match(pkg.engines?.dsh, /\S/u);
   assert.ok(pkg.files.includes("index.js"));
   assert.ok(pkg.files.includes("client.js"));
   assert.ok(pkg.files.includes("lib"));
@@ -44,10 +44,8 @@ test("bundle patch inserts the row the client settings page targets", () => {
 test("localized metadata exists for English, Japanese, and Chinese", () => {
   for (const locale of ["en", "ja", "zh"]) {
     const { meta } = readJson(`locale/${locale}.json`);
-    assert.equal(typeof meta.title, "string");
-    assert.ok(meta.title.length > 0);
-    assert.equal(typeof meta.description, "string");
-    assert.ok(meta.description.length > 0);
+    assert.match(meta.title, /./u);
+    assert.match(meta.description, /./u);
   }
 });
 
@@ -65,11 +63,14 @@ test("declared runtime and metadata files exist", () => {
 
 test("client validation constants match the shared Host bounds", () => {
   const source = readFileSync(path.join(root, "client.js"), "utf-8");
+
   const constant = (name) => {
     const match = source.match(new RegExp(`const ${name} = (\\d+)`, "u"));
     assert.ok(match, `missing ${name}`);
+
     return Number(match[1]);
   };
+
   assert.equal(constant("DEFAULT_DAYS"), DEFAULT_INACTIVITY_DAYS);
   assert.equal(
     constant("DEFAULT_INTERVAL_MINUTES"),

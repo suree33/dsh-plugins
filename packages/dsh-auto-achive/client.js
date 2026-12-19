@@ -1,20 +1,11 @@
-/**
- * Client half of dsh-auto-achive.
- *
- * Registers the plugin row's configuration page on the Plugins page. The form
- * edits the Host row's volatile Config fields through the page-supplied
- * revision-fenced form, so saving writes the user's profile configuration.
- * It uses only React from the browser module table and the host's theme tokens.
- */
 const parseWholeNumber = (text, min, max) => {
   const trimmed = text.trim();
-  if (!/^[0-9]+$/u.test(trimmed)) {
-    return;
-  }
   const value = Number(trimmed);
-  return Number.isSafeInteger(value) && value >= min && value <= max
-    ? value
-    : undefined;
+  const isDigits = /^[0-9]+$/u.test(trimmed);
+
+  const inRange = Number.isSafeInteger(value) && value >= min && value <= max;
+
+  return isDigits && inRange ? value : undefined;
 };
 
 window.__ModuleLoader__.load({
@@ -113,15 +104,17 @@ window.__ModuleLoader__.load({
     const MAX_DAYS = 365;
     const MIN_INTERVAL = 5;
     const MAX_INTERVAL = 1440;
+    const NOTE_CLASS = "dsh-auto-achive-note";
 
-    // The settings form keeps every field and validation message in one component.
-    // oxlint-disable-next-line complexity
+    // oxlint-disable-next-line complexity, sonarjs/function-name -- The React settings component keeps every field and validation message together.
     const AutoArchiveSettings = (props) => {
       const { t, form, view } = props;
+
       const [drafts, setDrafts] = useState({
         inactivityDays: null,
         scanIntervalMinutes: null,
       });
+
       const [saving, setSaving] = useState(false);
       const [status, setStatus] = useState(null);
       const baseId = useId();
@@ -141,46 +134,57 @@ window.__ModuleLoader__.load({
           React.Fragment,
           null,
           h("style", null, CSS),
-          h("p", { className: "dsh-auto-achive-note", role: "status" }, t(key))
+          h("p", { className: NOTE_CLASS, role: "status" }, t(key))
         );
+
       const state = form?.state;
+
       if (state?.status === "loading") {
         return message("loading");
       }
+
       if (state === undefined || state.status === "unavailable") {
         return message("unavailable");
       }
 
       const value = state.value ?? {};
-      const acceptedDays =
-        typeof value.inactivityDays === "number"
-          ? value.inactivityDays
-          : DEFAULT_DAYS;
-      const acceptedInterval =
-        typeof value.scanIntervalMinutes === "number"
-          ? value.scanIntervalMinutes
-          : DEFAULT_INTERVAL_MINUTES;
+
+      const acceptedDays = Number.isFinite(value.inactivityDays)
+        ? value.inactivityDays
+        : DEFAULT_DAYS;
+
+      const acceptedInterval = Number.isFinite(value.scanIntervalMinutes)
+        ? value.scanIntervalMinutes
+        : DEFAULT_INTERVAL_MINUTES;
+
       const daysText =
         drafts.inactivityDays === null
           ? String(acceptedDays)
           : drafts.inactivityDays;
+
       const intervalText =
         drafts.scanIntervalMinutes === null
           ? String(acceptedInterval)
           : drafts.scanIntervalMinutes;
 
       const days = parseWholeNumber(daysText, MIN_DAYS, MAX_DAYS);
+
       const interval = parseWholeNumber(
         intervalText,
         MIN_INTERVAL,
         MAX_INTERVAL
       );
+
       const daysInvalid = drafts.inactivityDays !== null && days === undefined;
+
       const intervalInvalid =
         drafts.scanIntervalMinutes !== null && interval === undefined;
+
       const daysChanged = days !== undefined && days !== acceptedDays;
+
       const intervalChanged =
         interval !== undefined && interval !== acceptedInterval;
+
       const invalid = daysInvalid || intervalInvalid;
       const dirty = daysChanged || intervalChanged || invalid;
       const readOnly = state.writable === false;
@@ -190,14 +194,18 @@ window.__ModuleLoader__.load({
         setDrafts((current) => ({ ...current, [field]: text }));
         setStatus(null);
       };
+
       const onSave = async () => {
         if (readOnly || saving || invalid) {
           return;
         }
+
         const ops = [];
+
         if (daysChanged) {
           ops.push({ op: "set", path: ["inactivityDays"], value: days });
         }
+
         if (intervalChanged) {
           ops.push({
             op: "set",
@@ -205,15 +213,19 @@ window.__ModuleLoader__.load({
             value: interval,
           });
         }
+
         if (ops.length === 0) {
           return;
         }
+
         setSaving(true);
         setStatus(null);
+
         try {
           const accepted = await Promise.resolve().then(() =>
             form.mutate(ops, state.revision)
           );
+
           if (accepted) {
             setDrafts({ inactivityDays: null, scanIntervalMinutes: null });
             setStatus("saved");
@@ -248,11 +260,11 @@ window.__ModuleLoader__.load({
           ),
           h("input", {
             id,
+            disabled,
             className: "dsh-auto-achive-input",
             type: "text",
             inputMode: "numeric",
             value: inputValue,
-            disabled,
             "aria-invalid": invalidField || undefined,
             "aria-describedby": invalidField ? errorId : hintId,
             onChange: (event) => {
@@ -279,13 +291,9 @@ window.__ModuleLoader__.load({
           "div",
           { className: "dsh-auto-achive-form" },
           readOnly
-            ? h(
-                "p",
-                { className: "dsh-auto-achive-note", role: "status" },
-                t("readOnly")
-              )
+            ? h("p", { className: NOTE_CLASS, role: "status" }, t("readOnly"))
             : null,
-          h("p", { className: "dsh-auto-achive-note" }, t("behaviorNote")),
+          h("p", { className: NOTE_CLASS }, t("behaviorNote")),
           field(
             daysId,
             t("inactivityDays"),

@@ -28,7 +28,6 @@ const decision = (overrides = {}) =>
     metadata: metadata(),
     archived: false,
     pinned: false,
-    unarchivedAt: undefined,
     now: NOW,
     inactivityDays: 3,
     ...overrides,
@@ -91,7 +90,7 @@ test("allows ordinary forks and rewind children", () => {
 });
 
 test("skips sessions whose activity metadata is missing or malformed", () => {
-  assert.equal(decision({ metadata: undefined }), false);
+  assert.equal(normalizeMetadata(undefined), undefined);
   assert.equal(decision({ metadata: null }), false);
   assert.equal(decision({ metadata: { blank: false } }), false);
   assert.equal(

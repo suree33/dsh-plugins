@@ -22,32 +22,34 @@ test("root package is the private @suree33/dsh-plugins workspace", () => {
     undefined,
     "the repository root must not be published as a DSH bundle"
   );
+
   const workspace = readFileSync(
     path.join(root, "pnpm-workspace.yaml"),
     "utf-8"
   );
-  assert.match(workspace, /packages:\s*\n\s*-\s*packages\/\*/u);
+
+  assert.match(workspace, /^packages:\n[ \t]+- packages\/\*$/mu);
 });
 
 test("root package declares the Node.js and pnpm versions in devEngines", () => {
   const pkg = readJson(path.join(root, "package.json"));
   assert.equal(pkg.devEngines?.runtime?.name, "node");
-  assert.equal(typeof pkg.devEngines?.runtime?.version, "string");
+  assert.match(pkg.devEngines?.runtime?.version, /\S/u);
   assert.equal(pkg.devEngines?.packageManager?.name, "pnpm");
-  assert.equal(typeof pkg.devEngines?.packageManager?.version, "string");
+  assert.match(pkg.devEngines?.packageManager?.version, /\S/u);
 });
 
 test("each directory under packages/ is a separately publishable DSH plugin package", () => {
   const directories = packageDirectories();
   assert.ok(directories.length > 0, "expected at least one plugin package");
   const names = new Set();
+
   for (const directory of directories) {
     const dir = path.join(root, "packages", directory);
     const manifestPath = path.join(dir, "package.json");
     assert.equal(existsSync(manifestPath), true, `${directory}: package.json`);
     const pkg = readJson(manifestPath);
-    assert.equal(typeof pkg.name, "string", `${directory}: name`);
-    assert.ok(pkg.name.length > 0, `${directory}: name`);
+    assert.match(pkg.name, /\S/u, `${directory}: name`);
     assert.notEqual(
       pkg.name,
       "@suree33/dsh-plugins",
@@ -64,9 +66,9 @@ test("each directory under packages/ is a separately publishable DSH plugin pack
       `duplicate package name: ${pkg.name}`
     );
     names.add(pkg.name);
-    assert.equal(
-      typeof pkg.dsh?.bundle?.patch,
-      "string",
+    assert.match(
+      pkg.dsh?.bundle?.patch,
+      /\S/u,
       `${directory}: dsh.bundle.patch`
     );
     assert.equal(
@@ -79,6 +81,7 @@ test("each directory under packages/ is a separately publishable DSH plugin pack
       `packages/${directory}`,
       `${directory}: repository.directory`
     );
+
     for (const required of ["README.md", "LICENSE"]) {
       assert.equal(
         existsSync(path.join(dir, required)),
@@ -95,10 +98,12 @@ test("each directory under packages/ is a separately publishable DSH plugin pack
 
 test("every workspace package is listed in the root README", () => {
   const readme = readFileSync(path.join(root, "README.md"), "utf-8");
+
   for (const directory of packageDirectories()) {
     const pkg = readJson(
       path.join(root, "packages", directory, "package.json")
     );
+
     assert.match(
       readme,
       new RegExp(

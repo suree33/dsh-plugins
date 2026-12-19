@@ -32,6 +32,7 @@ const setup = () => {
   const infos = [];
   const archiveCalls = [];
   const pruneCalls = [];
+
   const options = {
     inactivityDays: 3,
     now: () => NOW,
@@ -55,6 +56,7 @@ const setup = () => {
       warn: (line) => warnings.push(line),
     },
   };
+
   return {
     options,
     archived,
@@ -69,11 +71,13 @@ const setup = () => {
 
 test("archives eligible sessions and skips excluded ones", async () => {
   const t = setup();
+
   const liveMeta = new Map([
     ["old-live", act(ago(4))],
     ["active-1", act(ago(4))],
     ["recent-live", act(ago(1))],
   ]);
+
   const cacheMeta = new Map([
     ["old-cold", act(ago(4))],
     ["blank-cold", act(ago(4), { blank: true })],
@@ -83,11 +87,13 @@ test("archives eligible sessions and skips excluded ones", async () => {
     ["side-1", act(ago(4))],
     ["archived-1", act(ago(4))],
   ]);
+
   const exactMeta = new Map([
     ["old-live", act(ago(4))],
     ["old-cold", act(ago(4))],
     ["active-1", act(ago(4))],
   ]);
+
   t.options.listSessions = async () => [
     rec("old-live", { live: true }),
     rec("old-cold"),
@@ -107,6 +113,7 @@ test("archives eligible sessions and skips excluded ones", async () => {
   t.options.getPinnedSessionIds = () => ["pinned-1"];
   t.options.archiveSession = async (id) => {
     t.archiveCalls.push(id);
+
     if (id === "active-1") {
       const error = new Error("active");
       error.name = "WorkspaceActiveSessionError";
@@ -127,11 +134,13 @@ test("archives eligible sessions and skips excluded ones", async () => {
 test("rechecks a stale cache and reads legacy logs when cache metadata is absent", async () => {
   const t = setup();
   const cacheMeta = new Map([["stale-cold", act(ago(6))]]);
+
   const exactMeta = new Map([
     ["stale-cold", act(ago(1))],
     ["legacy-old", act(ago(5))],
     ["legacy-recent", act(ago(1))],
   ]);
+
   t.options.listSessions = async () => [
     rec("stale-cold"),
     rec("legacy-old"),
@@ -158,6 +167,7 @@ test("a projection failure on one session does not stop the remaining scan", asy
       throw new Error("projection failed");
     }
   };
+
   t.options.getCachedMetadata = (header) =>
     header.id === "broken-cold" || header.id === "good-cold"
       ? act(ago(4))
@@ -166,6 +176,7 @@ test("a projection failure on one session does not stop the remaining scan", asy
     if (id === "broken-cold") {
       throw new Error("observation failed");
     }
+
     return act(ago(4));
   };
 
@@ -213,11 +224,13 @@ test("active-work skips and archive errors do not stop later sessions", async ()
   t.options.observeMetadata = async () => act(ago(4));
   t.options.archiveSession = async (id) => {
     t.archiveCalls.push(id);
+
     if (id === "active-1") {
       const error = new Error("active");
       error.name = "WorkspaceActiveSessionError";
       throw error;
     }
+
     if (id === "failing-1") {
       throw new Error("boom");
     }
@@ -250,9 +263,11 @@ test("stops before the next Session when asked to stop", async () => {
 
 test("caps archived Session ids in the summary log", async () => {
   const t = setup();
+
   const records = Array.from({ length: 23 }, (_, index) =>
     rec(`s${index + 1}`)
   );
+
   t.options.listSessions = async () => records;
   t.options.getCachedMetadata = () => act(ago(4));
   t.options.observeMetadata = async () => act(ago(4));
@@ -262,7 +277,6 @@ test("caps archived Session ids in the summary log", async () => {
   assert.match(t.infos.at(-1), /… \(\+3 more\)/u);
 });
 
-// Guard the shared pure rules used above against accidental drift.
 test("pure rules remain consistent with the scan test clock", () => {
   assert.equal(normalizeMetadata(act(ago(3)))?.lastPromptAt, ago(3));
   assert.equal(lastActivityAt(ago(10), act(ago(4)), ago(2)), ago(2));
@@ -272,7 +286,6 @@ test("pure rules remain consistent with the scan test clock", () => {
       metadata: act(ago(3)),
       archived: false,
       pinned: false,
-      unarchivedAt: undefined,
       now: NOW,
       inactivityDays: 3,
     }),
