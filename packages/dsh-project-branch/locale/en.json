@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Project and branch",
+    "description": "Shows the current project name and Git branch below the message composer. The branch is read from the checkout's HEAD file and updates when the branch changes outside DSH; a linked worktree shows the worktree's branch. A project without Git shows only the project name."
+  }
+}
