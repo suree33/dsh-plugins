@@ -1,72 +1,82 @@
-/**
- * Client half of dsh-auto-achive.
- *
- * Registers the plugin row's configuration page on the Plugins page. The form
- * edits the Host row's volatile Config fields through the page-supplied
- * revision-fenced form, so saving writes the user's profile configuration.
- * It uses only React from the browser module table and the host's theme tokens.
- */
+const parseWholeNumber = (text, min, max) => {
+  const trimmed = text.trim();
+  const value = Number(trimmed);
+  const isDigits = /^[0-9]+$/u.test(trimmed);
+
+  const inRange = Number.isSafeInteger(value) && value >= min && value <= max;
+
+  return isDigits && inRange ? value : undefined;
+};
+
 window.__ModuleLoader__.load({
-  id: 'dsh-auto-achive',
+  id: "dsh-auto-achive",
   factory(require) {
-    const React = require('react')
-    const h = React.createElement
-    const { useId, useState } = React
-    const NS = 'dshAutoArchive'
+    const React = require("react");
+    const h = React.createElement;
+    const { useId, useState } = React;
+    const NS = "dshAutoArchive";
 
     const dictionaries = {
       en: {
-        summary: 'Archives ordinary sessions after a period without activity.',
-        loading: 'Loading settings…',
-        unavailable: 'These settings are unavailable in this deployment.',
-        readOnly: 'These settings are read-only in this deployment.',
-        inactivityDays: 'Inactivity period (days)',
-        inactivityDaysHint: 'Archive after this many full days without activity (last human input, creation, or manual unarchive). 1–365, default 3.',
-        inactivityDaysInvalid: 'Enter a whole number from 1 to 365.',
-        scanIntervalMinutes: 'Scan interval (minutes)',
-        scanIntervalMinutesHint: 'How often to check sessions. 5–1440 minutes, default 60.',
-        scanIntervalMinutesInvalid: 'Enter a whole number from 5 to 1440.',
-        save: 'Save',
-        saving: 'Saving…',
-        saved: 'Settings saved. New values apply from the next scan.',
-        saveFailed: 'Could not save settings. Try again.',
-        behaviorNote: 'Auto-archive runs without asking. Pinned sessions, running work, and active schedules are skipped. A manual unarchive starts a fresh grace period. A clean worktree created by the session may be removed when it is archived.',
+        summary: "Archives ordinary sessions after a period without activity.",
+        loading: "Loading settings…",
+        unavailable: "These settings are unavailable in this deployment.",
+        readOnly: "These settings are read-only in this deployment.",
+        inactivityDays: "Inactivity period (days)",
+        inactivityDaysHint:
+          "Archive after this many full days without activity (last human input, creation, or manual unarchive). 1–365, default 3.",
+        inactivityDaysInvalid: "Enter a whole number from 1 to 365.",
+        scanIntervalMinutes: "Scan interval (minutes)",
+        scanIntervalMinutesHint:
+          "How often to check sessions. 5–1440 minutes, default 60.",
+        scanIntervalMinutesInvalid: "Enter a whole number from 5 to 1440.",
+        save: "Save",
+        saving: "Saving…",
+        saved: "Settings saved. New values apply from the next scan.",
+        saveFailed: "Could not save settings. Try again.",
+        behaviorNote:
+          "Auto-archive runs without asking. Pinned sessions, running work, and active schedules are skipped. A manual unarchive starts a fresh grace period. A clean worktree created by the session may be removed when it is archived.",
       },
       ja: {
-        summary: '一定期間活動がない通常セッションを自動でアーカイブします。',
-        loading: '設定を読み込み中…',
-        unavailable: 'この環境では設定を利用できません。',
-        readOnly: 'この環境では設定は読み取り専用です。',
-        inactivityDays: '非アクティブ期間（日）',
-        inactivityDaysHint: '最終活動（最後の人間入力・作成時刻・手動アンアーカイブ）からこの日数（丸1日単位）が過ぎたセッションをアーカイブします。1〜365日、既定は3日です。',
-        inactivityDaysInvalid: '1から365までの整数を入力してください。',
-        scanIntervalMinutes: 'スキャン間隔（分）',
-        scanIntervalMinutesHint: 'セッションを確認する間隔です。5〜1440分、既定は60分です。',
-        scanIntervalMinutesInvalid: '5から1440までの整数を入力してください。',
-        save: '保存',
-        saving: '保存中…',
-        saved: '設定を保存しました。新しい値は次回のスキャンから反映されます。',
-        saveFailed: '設定を保存できませんでした。もう一度お試しください。',
-        behaviorNote: '自動アーカイブは承認なしで実行されます。ピン留めされたセッション、実行中の作業、有効なスケジュールは対象外です。手動でアンアーカイブすると、その時点から新たに猶予期間が始まります。アーカイブ時に、そのセッションが作成したクリーンなworktreeが削除される場合があります。',
+        summary: "一定期間活動がない通常セッションを自動でアーカイブします。",
+        loading: "設定を読み込み中…",
+        unavailable: "この環境では設定を利用できません。",
+        readOnly: "この環境では設定は読み取り専用です。",
+        inactivityDays: "非アクティブ期間（日）",
+        inactivityDaysHint:
+          "最終活動（最後の人間入力・作成時刻・手動アンアーカイブ）からこの日数（丸1日単位）が過ぎたセッションをアーカイブします。1〜365日、既定は3日です。",
+        inactivityDaysInvalid: "1から365までの整数を入力してください。",
+        scanIntervalMinutes: "スキャン間隔（分）",
+        scanIntervalMinutesHint:
+          "セッションを確認する間隔です。5〜1440分、既定は60分です。",
+        scanIntervalMinutesInvalid: "5から1440までの整数を入力してください。",
+        save: "保存",
+        saving: "保存中…",
+        saved: "設定を保存しました。新しい値は次回のスキャンから反映されます。",
+        saveFailed: "設定を保存できませんでした。もう一度お試しください。",
+        behaviorNote:
+          "自動アーカイブは承認なしで実行されます。ピン留めされたセッション、実行中の作業、有効なスケジュールは対象外です。手動でアンアーカイブすると、その時点から新たに猶予期間が始まります。アーカイブ時に、そのセッションが作成したクリーンなworktreeが削除される場合があります。",
       },
       zh: {
-        summary: '自动归档一段时间内没有活动的普通会话。',
-        loading: '正在加载设置…',
-        unavailable: '此部署无法使用此设置。',
-        readOnly: '此部署中的设置为只读。',
-        inactivityDays: '非活动期限（天）',
-        inactivityDaysHint: '距最近一次活动（最后一次人工输入、创建或手动取消归档）达到此天数（按整天计）后归档会话。1〜365天，默认3天。',
-        inactivityDaysInvalid: '请输入1到365之间的整数。',
-        scanIntervalMinutes: '扫描间隔（分钟）',
-        scanIntervalMinutesHint: '检查会话的频率。5〜1440分钟，默认60分钟。',
-        scanIntervalMinutesInvalid: '请输入5到1440之间的整数。',
-        save: '保存',
-        saving: '正在保存…',
-        saved: '设置已保存。新值将在下次扫描时生效。',
-        saveFailed: '无法保存设置。请重试。',
-        behaviorNote: '自动归档不会请求确认。已置顶的会话、运行中的任务和生效中的计划任务不会被归档。手动取消归档后，会从该时刻重新开始宽限期。归档时可能会删除该会话创建的干净 worktree。',
+        summary: "自动归档一段时间内没有活动的普通会话。",
+        loading: "正在加载设置…",
+        unavailable: "此部署无法使用此设置。",
+        readOnly: "此部署中的设置为只读。",
+        inactivityDays: "非活动期限（天）",
+        inactivityDaysHint:
+          "距最近一次活动（最后一次人工输入、创建或手动取消归档）达到此天数（按整天计）后归档会话。1〜365天，默认3天。",
+        inactivityDaysInvalid: "请输入1到365之间的整数。",
+        scanIntervalMinutes: "扫描间隔（分钟）",
+        scanIntervalMinutesHint: "检查会话的频率。5〜1440分钟，默认60分钟。",
+        scanIntervalMinutesInvalid: "请输入5到1440之间的整数。",
+        save: "保存",
+        saving: "正在保存…",
+        saved: "设置已保存。新值将在下次扫描时生效。",
+        saveFailed: "无法保存设置。请重试。",
+        behaviorNote:
+          "自动归档不会请求确认。已置顶的会话、运行中的任务和生效中的计划任务不会被归档。手动取消归档后，会从该时刻重新开始宽限期。归档时可能会删除该会话创建的干净 worktree。",
       },
-    }
+    };
 
     const CSS = `
 .dsh-auto-achive-form { display: flex; flex-direction: column; }
@@ -86,175 +96,279 @@ window.__ModuleLoader__.load({
 .dsh-auto-achive-save { appearance: none; border: 1px solid transparent; border-radius: var(--dsw-radius-md); padding: 5px 14px; font: inherit; font-size: 13px; line-height: 1.5; cursor: pointer; background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-3); }
 .dsh-auto-achive-save:disabled { opacity: 0.4; cursor: default; }
 .dsh-auto-achive-save:focus-visible { outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 1px; }
-`
+`;
 
-    const DEFAULT_DAYS = 3
-    const DEFAULT_INTERVAL_MINUTES = 60
-    const MIN_DAYS = 1
-    const MAX_DAYS = 365
-    const MIN_INTERVAL = 5
-    const MAX_INTERVAL = 1440
+    const DEFAULT_DAYS = 3;
+    const DEFAULT_INTERVAL_MINUTES = 60;
+    const MIN_DAYS = 1;
+    const MAX_DAYS = 365;
+    const MIN_INTERVAL = 5;
+    const MAX_INTERVAL = 1440;
+    const NOTE_CLASS = "dsh-auto-achive-note";
 
-    function parseWholeNumber(text, min, max) {
-      const trimmed = text.trim()
-      if (!/^[0-9]+$/.test(trimmed)) return undefined
-      const value = Number(trimmed)
-      return Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined
-    }
+    // oxlint-disable-next-line complexity, sonarjs/function-name -- The React settings component keeps every field and validation message together.
+    const AutoArchiveSettings = (props) => {
+      const { t, form, view } = props;
 
-    function AutoArchiveSettings(props) {
-      const { t, form, view } = props
-      const [drafts, setDrafts] = useState({ inactivityDays: null, scanIntervalMinutes: null })
-      const [saving, setSaving] = useState(false)
-      const [status, setStatus] = useState(null)
-      const baseId = useId()
-      const daysId = `${baseId}-days`
-      const intervalId = `${baseId}-interval`
-      const daysHintId = `${baseId}-days-hint`
-      const daysErrorId = `${baseId}-days-error`
-      const intervalHintId = `${baseId}-interval-hint`
-      const intervalErrorId = `${baseId}-interval-error`
+      const [drafts, setDrafts] = useState({
+        inactivityDays: null,
+        scanIntervalMinutes: null,
+      });
 
-      if (view === 'summary') return t('summary')
+      const [saving, setSaving] = useState(false);
+      const [status, setStatus] = useState(null);
+      const baseId = useId();
+      const daysId = `${baseId}-days`;
+      const intervalId = `${baseId}-interval`;
+      const daysHintId = `${baseId}-days-hint`;
+      const daysErrorId = `${baseId}-days-error`;
+      const intervalHintId = `${baseId}-interval-hint`;
+      const intervalErrorId = `${baseId}-interval-error`;
 
-      const message = (key) => h(React.Fragment, null,
-        h('style', null, CSS),
-        h('p', { className: 'dsh-auto-achive-note', role: 'status' }, t(key)),
-      )
-      const state = form?.state
-      if (state?.status === 'loading') {
-        return message('loading')
-      }
-      if (state === undefined || state.status === 'unavailable') {
-        return message('unavailable')
+      if (view === "summary") {
+        return t("summary");
       }
 
-      const value = state.value ?? {}
-      const acceptedDays = typeof value.inactivityDays === 'number' ? value.inactivityDays : DEFAULT_DAYS
-      const acceptedInterval = typeof value.scanIntervalMinutes === 'number'
+      const message = (key) =>
+        h(
+          React.Fragment,
+          null,
+          h("style", null, CSS),
+          h("p", { className: NOTE_CLASS, role: "status" }, t(key))
+        );
+
+      const state = form?.state;
+
+      if (state?.status === "loading") {
+        return message("loading");
+      }
+
+      if (state === undefined || state.status === "unavailable") {
+        return message("unavailable");
+      }
+
+      const value = state.value ?? {};
+
+      const acceptedDays = Number.isFinite(value.inactivityDays)
+        ? value.inactivityDays
+        : DEFAULT_DAYS;
+
+      const acceptedInterval = Number.isFinite(value.scanIntervalMinutes)
         ? value.scanIntervalMinutes
-        : DEFAULT_INTERVAL_MINUTES
-      const daysText = drafts.inactivityDays !== null ? drafts.inactivityDays : String(acceptedDays)
-      const intervalText = drafts.scanIntervalMinutes !== null
-        ? drafts.scanIntervalMinutes
-        : String(acceptedInterval)
+        : DEFAULT_INTERVAL_MINUTES;
 
-      const days = parseWholeNumber(daysText, MIN_DAYS, MAX_DAYS)
-      const interval = parseWholeNumber(intervalText, MIN_INTERVAL, MAX_INTERVAL)
-      const daysInvalid = drafts.inactivityDays !== null && days === undefined
-      const intervalInvalid = drafts.scanIntervalMinutes !== null && interval === undefined
-      const daysChanged = days !== undefined && days !== acceptedDays
-      const intervalChanged = interval !== undefined && interval !== acceptedInterval
-      const invalid = daysInvalid || intervalInvalid
-      const dirty = daysChanged || intervalChanged || invalid
-      const readOnly = state.writable === false
-      const disabled = readOnly || saving
+      const daysText =
+        drafts.inactivityDays === null
+          ? String(acceptedDays)
+          : drafts.inactivityDays;
+
+      const intervalText =
+        drafts.scanIntervalMinutes === null
+          ? String(acceptedInterval)
+          : drafts.scanIntervalMinutes;
+
+      const days = parseWholeNumber(daysText, MIN_DAYS, MAX_DAYS);
+
+      const interval = parseWholeNumber(
+        intervalText,
+        MIN_INTERVAL,
+        MAX_INTERVAL
+      );
+
+      const daysInvalid = drafts.inactivityDays !== null && days === undefined;
+
+      const intervalInvalid =
+        drafts.scanIntervalMinutes !== null && interval === undefined;
+
+      const daysChanged = days !== undefined && days !== acceptedDays;
+
+      const intervalChanged =
+        interval !== undefined && interval !== acceptedInterval;
+
+      const invalid = daysInvalid || intervalInvalid;
+      const dirty = daysChanged || intervalChanged || invalid;
+      const readOnly = state.writable === false;
+      const disabled = readOnly || saving;
 
       const edit = (field, text) => {
-        setDrafts(current => ({ ...current, [field]: text }))
-        setStatus(null)
-      }
-      const onSave = () => {
-        if (readOnly || saving || invalid) return
-        const ops = []
-        if (daysChanged) ops.push({ op: 'set', path: ['inactivityDays'], value: days })
-        if (intervalChanged) ops.push({ op: 'set', path: ['scanIntervalMinutes'], value: interval })
-        if (ops.length === 0) return
-        setSaving(true)
-        setStatus(null)
-        Promise.resolve().then(() => form.mutate(ops, state.revision)).then((accepted) => {
+        setDrafts((current) => ({ ...current, [field]: text }));
+        setStatus(null);
+      };
+
+      const onSave = async () => {
+        if (readOnly || saving || invalid) {
+          return;
+        }
+
+        const ops = [];
+
+        if (daysChanged) {
+          ops.push({ op: "set", path: ["inactivityDays"], value: days });
+        }
+
+        if (intervalChanged) {
+          ops.push({
+            op: "set",
+            path: ["scanIntervalMinutes"],
+            value: interval,
+          });
+        }
+
+        if (ops.length === 0) {
+          return;
+        }
+
+        setSaving(true);
+        setStatus(null);
+
+        try {
+          const accepted = await Promise.resolve().then(() =>
+            form.mutate(ops, state.revision)
+          );
+
           if (accepted) {
-            setDrafts({ inactivityDays: null, scanIntervalMinutes: null })
-            setStatus('saved')
+            setDrafts({ inactivityDays: null, scanIntervalMinutes: null });
+            setStatus("saved");
           } else {
-            setStatus('failed')
+            setStatus("failed");
           }
-        }).catch(() => {
-          setStatus('failed')
-        }).finally(() => {
-          setSaving(false)
-        })
-      }
+        } catch {
+          setStatus("failed");
+        } finally {
+          setSaving(false);
+        }
+      };
 
-      const field = (id, label, hint, error, value, onEdit, invalidField, errorId, hintId) =>
-        h('div', { className: 'dsh-auto-achive-field' },
-          h('label', { className: 'dsh-auto-achive-label', htmlFor: id }, label),
-          h('input', {
+      const field = (
+        id,
+        label,
+        hint,
+        error,
+        inputValue,
+        onEdit,
+        invalidField,
+        errorId,
+        hintId
+      ) =>
+        h(
+          "div",
+          { className: "dsh-auto-achive-field" },
+          h(
+            "label",
+            { className: "dsh-auto-achive-label", htmlFor: id },
+            label
+          ),
+          h("input", {
             id,
-            className: 'dsh-auto-achive-input',
-            type: 'text',
-            inputMode: 'numeric',
-            value,
             disabled,
-            'aria-invalid': invalidField || undefined,
-            'aria-describedby': invalidField ? errorId : hintId,
-            onChange: (event) => { onEdit(event.target.value) },
+            className: "dsh-auto-achive-input",
+            type: "text",
+            inputMode: "numeric",
+            value: inputValue,
+            "aria-invalid": invalidField || undefined,
+            "aria-describedby": invalidField ? errorId : hintId,
+            onChange: (event) => {
+              onEdit(event.target.value);
+            },
           }),
-          h('p', {
-            id: invalidField ? errorId : hintId,
-            className: invalidField ? 'dsh-auto-achive-error' : 'dsh-auto-achive-hint',
-          }, invalidField ? error : hint),
-        )
+          h(
+            "p",
+            {
+              id: invalidField ? errorId : hintId,
+              className: invalidField
+                ? "dsh-auto-achive-error"
+                : "dsh-auto-achive-hint",
+            },
+            invalidField ? error : hint
+          )
+        );
 
-      return h(React.Fragment, null,
-        h('style', null, CSS),
-        h('div', { className: 'dsh-auto-achive-form' },
+      return h(
+        React.Fragment,
+        null,
+        h("style", null, CSS),
+        h(
+          "div",
+          { className: "dsh-auto-achive-form" },
           readOnly
-            ? h('p', { className: 'dsh-auto-achive-note', role: 'status' }, t('readOnly'))
+            ? h("p", { className: NOTE_CLASS, role: "status" }, t("readOnly"))
             : null,
-          h('p', { className: 'dsh-auto-achive-note' }, t('behaviorNote')),
+          h("p", { className: NOTE_CLASS }, t("behaviorNote")),
           field(
             daysId,
-            t('inactivityDays'),
-            t('inactivityDaysHint'),
-            t('inactivityDaysInvalid'),
+            t("inactivityDays"),
+            t("inactivityDaysHint"),
+            t("inactivityDaysInvalid"),
             daysText,
-            (text) => { edit('inactivityDays', text) },
+            (text) => {
+              edit("inactivityDays", text);
+            },
             daysInvalid,
             daysErrorId,
-            daysHintId,
+            daysHintId
           ),
           field(
             intervalId,
-            t('scanIntervalMinutes'),
-            t('scanIntervalMinutesHint'),
-            t('scanIntervalMinutesInvalid'),
+            t("scanIntervalMinutes"),
+            t("scanIntervalMinutesHint"),
+            t("scanIntervalMinutesInvalid"),
             intervalText,
-            (text) => { edit('scanIntervalMinutes', text) },
+            (text) => {
+              edit("scanIntervalMinutes", text);
+            },
             intervalInvalid,
             intervalErrorId,
-            intervalHintId,
+            intervalHintId
           ),
-          h('div', { className: 'dsh-auto-achive-footer' },
-            status !== null
-              ? h('p', {
-                className: status === 'failed'
-                  ? 'dsh-auto-achive-status dsh-auto-achive-status-error'
-                  : 'dsh-auto-achive-status',
-                role: 'status',
-              }, t(status === 'failed' ? 'saveFailed' : 'saved'))
-              : null,
-            h('button', {
-              type: 'button',
-              className: 'dsh-auto-achive-save',
-              disabled: readOnly || !dirty || invalid || saving,
-              onClick: onSave,
-            }, saving ? t('saving') : t('save')),
-          ),
-        ),
-      )
-    }
+          h(
+            "div",
+            { className: "dsh-auto-achive-footer" },
+            status === null
+              ? null
+              : h(
+                  "p",
+                  {
+                    className:
+                      status === "failed"
+                        ? "dsh-auto-achive-status dsh-auto-achive-status-error"
+                        : "dsh-auto-achive-status",
+                    role: "status",
+                  },
+                  t(status === "failed" ? "saveFailed" : "saved")
+                ),
+            h(
+              "button",
+              {
+                type: "button",
+                className: "dsh-auto-achive-save",
+                disabled: readOnly || !dirty || invalid || saving,
+                onClick: onSave,
+              },
+              saving ? t("saving") : t("save")
+            )
+          )
+        )
+      );
+    };
 
     return {
-      inject: ['slots', 'locale'],
+      inject: ["slots", "locale"],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register(NS, dictionaries), 'dsh-auto-achive: dictionaries')
-        ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
-          name: 'plugins.row.config',
-          key: 'dsh-auto-achive#auto-archive',
-          locale: NS,
-        }, AutoArchiveSettings))
+        ctx.effect(
+          () => ctx.locale.register(NS, dictionaries),
+          "dsh-auto-achive: dictionaries"
+        );
+        ctx.slots.inject("plugins.row.config", () =>
+          ctx.slots.register(
+            {
+              name: "plugins.row.config",
+              key: "dsh-auto-achive#auto-archive",
+              locale: NS,
+            },
+            AutoArchiveSettings
+          )
+        );
       },
-    }
+    };
   },
-})
+});
