@@ -193,6 +193,8 @@ importers:
 
   packages/dsh-auto-achive: {}
 
+  packages/dsh-model-provider: {}
+
 packages:
 
   '@babel/helper-string-parser@7.29.20':

@@ -1,0 +1,3 @@
+- insert:
+    - id: model-provider
+      name: dsh-model-provider
