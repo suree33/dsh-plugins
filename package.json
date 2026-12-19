@@ -14,19 +14,15 @@
   },
   "type": "module",
   "scripts": {
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
-    "format": "oxfmt --write",
-    "format:check": "oxfmt --check",
+    "fix": "ultracite fix",
     "test": "node --test test/*.test.js && pnpm -r --if-present test",
-    "check": "pnpm lint && pnpm format:check && pnpm -r --if-present check && node --test test/*.test.js",
+    "check": "ultracite check && pnpm -r --if-present check && node --test test/*.test.js",
     "pack:check": "pnpm -r --if-present pack:check"
   },
   "devDependencies": {
-    "@nkzw/oxlint-config": "^4.2.1",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
-    "tsrs": "^7.1.0"
+    "ultracite": "8.3.2"
   },
   "devEngines": {
     "packageManager": {

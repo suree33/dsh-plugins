@@ -10,8 +10,8 @@ DeepSeek Harness（DSH）向けプラグインのモノレポ。
 
 ```sh
 pnpm install
-pnpm check   # lint・フォーマット検査・テスト
-pnpm format  # フォーマットを適用
+pnpm check  # lint・フォーマット検査・テスト
+pnpm fix    # lint の自動修正とフォーマットを適用
 ```
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
