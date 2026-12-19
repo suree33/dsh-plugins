@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Model provider label",
+    "description": "Shows the current provider above the Model row in the composer model menu. The row stays hidden while the selection cannot be resolved in the model catalog."
+  }
+}
