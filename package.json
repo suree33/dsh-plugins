@@ -22,7 +22,7 @@
     "pack:check": "pnpm -r --if-present pack:check"
   },
   "devDependencies": {
-    "@interfere/landmines": "^0.1.1",
+    "@interfere/landmines": "^0.4.0",
     "eslint": "^10.17.0",
     "eslint-plugin-github": "^6.1.2",
     "eslint-plugin-sonarjs": "^4.2.3",
