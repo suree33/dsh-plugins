@@ -24,6 +24,11 @@ const act = (lastPromptAt, extra = {}) => ({
   ...extra,
 });
 
+const snap = (metadata, changeRequests = []) => ({
+  changeRequests,
+  metadata,
+});
+
 const setup = () => {
   const archived = new Set();
   const pinned = new Set();
@@ -32,14 +37,21 @@ const setup = () => {
   const infos = [];
   const archiveCalls = [];
   const pruneCalls = [];
+  const mergedChecks = [];
 
   const options = {
     inactivityDays: 3,
+    mergedInactivityDays: 1,
     now: () => NOW,
     listSessions: async () => [],
-    getLiveMetadata: () => {},
-    getCachedMetadata: () => {},
-    observeMetadata: async () => {},
+    getLiveSnapshot: () => {},
+    getCachedSnapshot: () => {},
+    observeSnapshot: async () => {},
+    areAllChangeRequestsMerged: async (urls) => {
+      mergedChecks.push([...urls]);
+
+      return false;
+    },
     getArchivedSessionIds: () => [...archived],
     getPinnedSessionIds: () => [...pinned],
     getGraceAt: (id) => grace.get(id),
@@ -66,6 +78,7 @@ const setup = () => {
     infos,
     archiveCalls,
     pruneCalls,
+    mergedChecks,
   };
 };
 
@@ -106,9 +119,9 @@ test("archives eligible sessions and skips excluded ones", async () => {
     rec("side-1", { origin: "side" }),
     rec("archived-1"),
   ];
-  t.options.getLiveMetadata = (id) => liveMeta.get(id);
-  t.options.getCachedMetadata = (header) => cacheMeta.get(header.id);
-  t.options.observeMetadata = async (id) => exactMeta.get(id);
+  t.options.getLiveSnapshot = (id) => snap(liveMeta.get(id));
+  t.options.getCachedSnapshot = (header) => snap(cacheMeta.get(header.id));
+  t.options.observeSnapshot = async (id) => snap(exactMeta.get(id));
   t.options.getArchivedSessionIds = () => ["archived-1"];
   t.options.getPinnedSessionIds = () => ["pinned-1"];
   t.options.archiveSession = async (id) => {
@@ -128,6 +141,7 @@ test("archives eligible sessions and skips excluded ones", async () => {
   assert.equal(result.skippedActive, 1);
   assert.equal(result.skippedUnknown, 0);
   assert.equal(t.warnings.length, 0);
+  assert.equal(t.mergedChecks.length, 0);
   assert.match(t.infos.at(-1), /archived 2 /u);
 });
 
@@ -146,8 +160,9 @@ test("rechecks a stale cache and reads legacy logs when cache metadata is absent
     rec("legacy-old"),
     rec("legacy-recent"),
   ];
-  t.options.getCachedMetadata = (header) => cacheMeta.get(header.id);
-  t.options.observeMetadata = async (id) => exactMeta.get(id);
+  t.options.getCachedSnapshot = (header) =>
+    header.id === "stale-cold" ? snap(cacheMeta.get(header.id)) : snap();
+  t.options.observeSnapshot = async (id) => snap(exactMeta.get(id));
 
   const result = await scanSessions(t.options);
   assert.deepEqual(t.archiveCalls, ["legacy-old"]);
@@ -162,22 +177,22 @@ test("a projection failure on one session does not stop the remaining scan", asy
     rec("broken-cold"),
     rec("good-cold"),
   ];
-  t.options.getLiveMetadata = (id) => {
+  t.options.getLiveSnapshot = (id) => {
     if (id === "broken-live") {
       throw new Error("projection failed");
     }
   };
 
-  t.options.getCachedMetadata = (header) =>
+  t.options.getCachedSnapshot = (header) =>
     header.id === "broken-cold" || header.id === "good-cold"
-      ? act(ago(4))
-      : undefined;
-  t.options.observeMetadata = async (id) => {
+      ? snap(act(ago(4)))
+      : snap();
+  t.options.observeSnapshot = async (id) => {
     if (id === "broken-cold") {
       throw new Error("observation failed");
     }
 
-    return act(ago(4));
+    return snap(act(ago(4)));
   };
 
   const result = await scanSessions(t.options);
@@ -203,8 +218,8 @@ test("honors manual unarchive grace and prunes a grace superseded by a newer pro
     rec("grace-honored"),
     rec("grace-superseded"),
   ];
-  t.options.getCachedMetadata = () => act(ago(4));
-  t.options.observeMetadata = async () => act(ago(4));
+  t.options.getCachedSnapshot = () => snap(act(ago(4)));
+  t.options.observeSnapshot = async () => snap(act(ago(4)));
 
   const result = await scanSessions(t.options);
   assert.deepEqual(result.archivedIds, ["grace-superseded"]);
@@ -220,8 +235,8 @@ test("active-work skips and archive errors do not stop later sessions", async ()
     rec("failing-1"),
     rec("good-1"),
   ];
-  t.options.getCachedMetadata = () => act(ago(4));
-  t.options.observeMetadata = async () => act(ago(4));
+  t.options.getCachedSnapshot = () => snap(act(ago(4)));
+  t.options.observeSnapshot = async () => snap(act(ago(4)));
   t.options.archiveSession = async (id) => {
     t.archiveCalls.push(id);
 
@@ -249,8 +264,8 @@ test("stops before the next Session when asked to stop", async () => {
   let stopped = false;
   t.options.isStopped = () => stopped;
   t.options.listSessions = async () => [rec("first"), rec("second")];
-  t.options.getCachedMetadata = () => act(ago(4));
-  t.options.observeMetadata = async () => act(ago(4));
+  t.options.getCachedSnapshot = () => snap(act(ago(4)));
+  t.options.observeSnapshot = async () => snap(act(ago(4)));
   t.options.archiveSession = async (id) => {
     t.archiveCalls.push(id);
     stopped = true;
@@ -269,12 +284,173 @@ test("caps archived Session ids in the summary log", async () => {
   );
 
   t.options.listSessions = async () => records;
-  t.options.getCachedMetadata = () => act(ago(4));
-  t.options.observeMetadata = async () => act(ago(4));
+  t.options.getCachedSnapshot = () => snap(act(ago(4)));
+  t.options.observeSnapshot = async () => snap(act(ago(4)));
 
   const result = await scanSessions(t.options);
   assert.equal(result.archivedIds.length, 23);
   assert.match(t.infos.at(-1), /… \(\+3 more\)/u);
+});
+
+test("archives early when every linked change request is merged", async () => {
+  const t = setup();
+
+  const bindings = [
+    { dismissed: false, origin: "created", url: "https://example.test/pull/1" },
+    {
+      dismissed: false,
+      origin: "referenced",
+      url: "https://example.test/pull/2",
+    },
+  ];
+
+  t.options.listSessions = async () => [rec("merged-crs")];
+  t.options.getCachedSnapshot = () => snap(act(ago(1.5)), bindings);
+  t.options.observeSnapshot = async () => snap(act(ago(1.5)), bindings);
+  t.options.areAllChangeRequestsMerged = async (urls) => {
+    t.mergedChecks.push([...urls]);
+
+    return true;
+  };
+
+  const result = await scanSessions(t.options);
+  assert.deepEqual(result.archivedIds, ["merged-crs"]);
+  assert.deepEqual(t.mergedChecks, [
+    ["https://example.test/pull/1", "https://example.test/pull/2"],
+  ]);
+});
+
+test("does not archive early when a linked change request is not merged", async () => {
+  const t = setup();
+
+  const bindings = [
+    { dismissed: false, origin: "created", url: "https://example.test/pull/1" },
+  ];
+
+  t.options.listSessions = async () => [rec("open-cr")];
+  t.options.getCachedSnapshot = () => snap(act(ago(1.5)), bindings);
+  t.options.observeSnapshot = async () => snap(act(ago(1.5)), bindings);
+  t.options.areAllChangeRequestsMerged = async (urls) => {
+    t.mergedChecks.push([...urls]);
+
+    return false;
+  };
+
+  const result = await scanSessions(t.options);
+  assert.deepEqual(result.archivedIds, []);
+  assert.deepEqual(t.mergedChecks, [["https://example.test/pull/1"]]);
+});
+
+test("ignores change request state once the normal inactivity period is reached", async () => {
+  const t = setup();
+
+  const bindings = [
+    { dismissed: false, origin: "created", url: "https://example.test/pull/1" },
+  ];
+
+  t.options.listSessions = async () => [rec("old-open-cr")];
+  t.options.getCachedSnapshot = () => snap(act(ago(4)), bindings);
+  t.options.observeSnapshot = async () => snap(act(ago(4)), bindings);
+  t.options.areAllChangeRequestsMerged = async () => {
+    throw new Error("must not be called");
+  };
+
+  const result = await scanSessions(t.options);
+  assert.deepEqual(result.archivedIds, ["old-open-cr"]);
+  assert.equal(t.warnings.length, 0);
+});
+
+test("does not apply the merged threshold when no change request is visibly linked", async () => {
+  const t = setup();
+
+  const bindings = [
+    { dismissed: true, origin: "created", url: "https://example.test/pull/1" },
+  ];
+
+  t.options.listSessions = async () => [rec("no-visible-cr")];
+  t.options.getCachedSnapshot = () => snap(act(ago(1.5)), bindings);
+  t.options.observeSnapshot = async () => snap(act(ago(1.5)), bindings);
+  t.options.areAllChangeRequestsMerged = async () => {
+    throw new Error("must not be called");
+  };
+
+  const result = await scanSessions(t.options);
+  assert.deepEqual(result.archivedIds, []);
+  assert.equal(t.warnings.length, 0);
+});
+
+test("checks the exact bindings from the log before archiving early", async () => {
+  const t = setup();
+
+  t.options.listSessions = async () => [rec("stale-bindings")];
+  t.options.getCachedSnapshot = () => ({
+    metadata: act(ago(1.5)),
+  });
+  t.options.observeSnapshot = async () =>
+    snap(act(ago(1.5)), [
+      {
+        dismissed: false,
+        origin: "created",
+        url: "https://example.test/pull/3",
+      },
+    ]);
+  t.options.areAllChangeRequestsMerged = async (urls) => {
+    t.mergedChecks.push([...urls]);
+
+    return false;
+  };
+
+  const result = await scanSessions(t.options);
+  assert.deepEqual(result.archivedIds, []);
+  assert.deepEqual(t.mergedChecks, [["https://example.test/pull/3"]]);
+});
+
+test("does not check change request state when the exact activity is recent", async () => {
+  const t = setup();
+
+  const bindings = [
+    { dismissed: false, origin: "created", url: "https://example.test/pull/1" },
+  ];
+
+  t.options.listSessions = async () => [rec("stale-activity")];
+  t.options.getCachedSnapshot = () => snap(act(ago(1.5)), bindings);
+  t.options.observeSnapshot = async () => snap(act(ago(0.5)), bindings);
+  t.options.areAllChangeRequestsMerged = async () => {
+    throw new Error("must not be called");
+  };
+
+  const result = await scanSessions(t.options);
+  assert.deepEqual(result.archivedIds, []);
+  assert.equal(t.warnings.length, 0);
+});
+
+test("logs a change request check failure and continues the scan", async () => {
+  const t = setup();
+
+  const bindings = [
+    { dismissed: false, origin: "created", url: "https://example.test/pull/1" },
+  ];
+
+  t.options.listSessions = async () => [rec("failing-cr"), rec("good-cr")];
+  t.options.getCachedSnapshot = () => snap(act(ago(1.5)), bindings);
+  t.options.observeSnapshot = async () => snap(act(ago(1.5)), bindings);
+  t.options.areAllChangeRequestsMerged = async (urls) => {
+    t.mergedChecks.push([...urls]);
+
+    if (t.mergedChecks.length === 1) {
+      throw new Error("forge unavailable");
+    }
+
+    return true;
+  };
+
+  const result = await scanSessions(t.options);
+  assert.deepEqual(result.archivedIds, ["good-cr"]);
+  assert.equal(t.warnings.length, 1);
+  assert.match(
+    t.warnings[0],
+    /could not check change requests for session "failing-cr"/u
+  );
 });
 
 test("pure rules remain consistent with the scan test clock", () => {
@@ -288,6 +464,19 @@ test("pure rules remain consistent with the scan test clock", () => {
       pinned: false,
       now: NOW,
       inactivityDays: 3,
+    }),
+    true
+  );
+  assert.equal(
+    shouldArchive({
+      header: rec("merged-threshold").header,
+      metadata: act(ago(1)),
+      archived: false,
+      pinned: false,
+      now: NOW,
+      inactivityDays: 3,
+      mergedInactivityDays: 1,
+      allChangeRequestsMerged: true,
     }),
     true
   );

@@ -26,6 +26,10 @@ window.__ModuleLoader__.load({
         inactivityDaysHint:
           "Archive after this many full days without activity (last human input, creation, or manual unarchive). 1–365, default 3.",
         inactivityDaysInvalid: "Enter a whole number from 1 to 365.",
+        mergedInactivityDays:
+          "Inactivity period when all change requests are merged (days)",
+        mergedInactivityDaysHint:
+          "When every change request linked to the session is merged, archive after this many full days without activity. 1–365, default 1.",
         scanIntervalMinutes: "Scan interval (minutes)",
         scanIntervalMinutesHint:
           "How often to check sessions. 5–1440 minutes, default 60.",
@@ -35,7 +39,7 @@ window.__ModuleLoader__.load({
         saved: "Settings saved. New values apply from the next scan.",
         saveFailed: "Could not save settings. Try again.",
         behaviorNote:
-          "Auto-archive runs without asking. Pinned sessions, running work, and active schedules are skipped. A manual unarchive starts a fresh grace period. A clean worktree created by the session may be removed when it is archived.",
+          "Auto-archive runs without asking. Pinned sessions, running work, and active schedules are skipped. A manual unarchive starts a fresh grace period. Sessions whose linked change requests are all merged use the merged inactivity period. A clean worktree created by the session may be removed when it is archived.",
       },
       ja: {
         summary: "一定期間活動がない通常セッションを自動でアーカイブします。",
@@ -46,6 +50,9 @@ window.__ModuleLoader__.load({
         inactivityDaysHint:
           "最終活動（最後の人間入力・作成時刻・手動アンアーカイブ）からこの日数（丸1日単位）が過ぎたセッションをアーカイブします。1〜365日、既定は3日です。",
         inactivityDaysInvalid: "1から365までの整数を入力してください。",
+        mergedInactivityDays: "マージ済み時の非アクティブ期間（日）",
+        mergedInactivityDaysHint:
+          "紐づくChange requestsがすべてマージ済みのセッションを、最終活動からこの日数（丸1日単位）でアーカイブします。1〜365日、既定は1日です。",
         scanIntervalMinutes: "スキャン間隔（分）",
         scanIntervalMinutesHint:
           "セッションを確認する間隔です。5〜1440分、既定は60分です。",
@@ -55,7 +62,7 @@ window.__ModuleLoader__.load({
         saved: "設定を保存しました。新しい値は次回のスキャンから反映されます。",
         saveFailed: "設定を保存できませんでした。もう一度お試しください。",
         behaviorNote:
-          "自動アーカイブは承認なしで実行されます。ピン留めされたセッション、実行中の作業、有効なスケジュールは対象外です。手動でアンアーカイブすると、その時点から新たに猶予期間が始まります。アーカイブ時に、そのセッションが作成したクリーンなworktreeが削除される場合があります。",
+          "自動アーカイブは承認なしで実行されます。ピン留めされたセッション、実行中の作業、有効なスケジュールは対象外です。手動でアンアーカイブすると、その時点から新たに猶予期間が始まります。紐づくChange requestsがすべてマージ済みのセッションは、マージ済み時の期間で判定します。アーカイブ時に、そのセッションが作成したクリーンなworktreeが削除される場合があります。",
       },
       zh: {
         summary: "自动归档一段时间内没有活动的普通会话。",
@@ -66,6 +73,9 @@ window.__ModuleLoader__.load({
         inactivityDaysHint:
           "距最近一次活动（最后一次人工输入、创建或手动取消归档）达到此天数（按整天计）后归档会话。1〜365天，默认3天。",
         inactivityDaysInvalid: "请输入1到365之间的整数。",
+        mergedInactivityDays: "全部变更请求已合并时的非活动期限（天）",
+        mergedInactivityDaysHint:
+          "会话关联的全部变更请求均已合并时，距最近一次活动达到此天数（按整天计）后归档会话。1〜365天，默认1天。",
         scanIntervalMinutes: "扫描间隔（分钟）",
         scanIntervalMinutesHint: "检查会话的频率。5〜1440分钟，默认60分钟。",
         scanIntervalMinutesInvalid: "请输入5到1440之间的整数。",
@@ -74,7 +84,7 @@ window.__ModuleLoader__.load({
         saved: "设置已保存。新值将在下次扫描时生效。",
         saveFailed: "无法保存设置。请重试。",
         behaviorNote:
-          "自动归档不会请求确认。已置顶的会话、运行中的任务和生效中的计划任务不会被归档。手动取消归档后，会从该时刻重新开始宽限期。归档时可能会删除该会话创建的干净 worktree。",
+          "自动归档不会请求确认。已置顶的会话、运行中的任务和生效中的计划任务不会被归档。手动取消归档后，会从该时刻重新开始宽限期。关联的变更请求全部已合并的会话按已合并期限判定。归档时可能会删除该会话创建的干净 worktree。",
       },
     };
 
@@ -99,6 +109,7 @@ window.__ModuleLoader__.load({
 `;
 
     const DEFAULT_DAYS = 3;
+    const DEFAULT_MERGED_DAYS = 1;
     const DEFAULT_INTERVAL_MINUTES = 60;
     const MIN_DAYS = 1;
     const MAX_DAYS = 365;
@@ -106,12 +117,13 @@ window.__ModuleLoader__.load({
     const MAX_INTERVAL = 1440;
     const NOTE_CLASS = "dsh-auto-achive-note";
 
-    // oxlint-disable-next-line complexity, sonarjs/function-name -- The React settings component keeps every field and validation message together.
+    // oxlint-disable-next-line complexity, sonarjs/cognitive-complexity, sonarjs/function-name -- The React settings component keeps every field and validation message together.
     const AutoArchiveSettings = (props) => {
       const { t, form, view } = props;
 
       const [drafts, setDrafts] = useState({
         inactivityDays: null,
+        mergedInactivityDays: null,
         scanIntervalMinutes: null,
       });
 
@@ -119,9 +131,12 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = useState(null);
       const baseId = useId();
       const daysId = `${baseId}-days`;
+      const mergedDaysId = `${baseId}-merged-days`;
       const intervalId = `${baseId}-interval`;
       const daysHintId = `${baseId}-days-hint`;
       const daysErrorId = `${baseId}-days-error`;
+      const mergedDaysHintId = `${baseId}-merged-days-hint`;
+      const mergedDaysErrorId = `${baseId}-merged-days-error`;
       const intervalHintId = `${baseId}-interval-hint`;
       const intervalErrorId = `${baseId}-interval-error`;
 
@@ -153,6 +168,10 @@ window.__ModuleLoader__.load({
         ? value.inactivityDays
         : DEFAULT_DAYS;
 
+      const acceptedMergedDays = Number.isFinite(value.mergedInactivityDays)
+        ? value.mergedInactivityDays
+        : DEFAULT_MERGED_DAYS;
+
       const acceptedInterval = Number.isFinite(value.scanIntervalMinutes)
         ? value.scanIntervalMinutes
         : DEFAULT_INTERVAL_MINUTES;
@@ -162,12 +181,18 @@ window.__ModuleLoader__.load({
           ? String(acceptedDays)
           : drafts.inactivityDays;
 
+      const mergedDaysText =
+        drafts.mergedInactivityDays === null
+          ? String(acceptedMergedDays)
+          : drafts.mergedInactivityDays;
+
       const intervalText =
         drafts.scanIntervalMinutes === null
           ? String(acceptedInterval)
           : drafts.scanIntervalMinutes;
 
       const days = parseWholeNumber(daysText, MIN_DAYS, MAX_DAYS);
+      const mergedDays = parseWholeNumber(mergedDaysText, MIN_DAYS, MAX_DAYS);
 
       const interval = parseWholeNumber(
         intervalText,
@@ -177,16 +202,25 @@ window.__ModuleLoader__.load({
 
       const daysInvalid = drafts.inactivityDays !== null && days === undefined;
 
+      const mergedDaysInvalid =
+        drafts.mergedInactivityDays !== null && mergedDays === undefined;
+
       const intervalInvalid =
         drafts.scanIntervalMinutes !== null && interval === undefined;
 
       const daysChanged = days !== undefined && days !== acceptedDays;
 
+      const mergedDaysChanged =
+        mergedDays !== undefined && mergedDays !== acceptedMergedDays;
+
       const intervalChanged =
         interval !== undefined && interval !== acceptedInterval;
 
-      const invalid = daysInvalid || intervalInvalid;
-      const dirty = daysChanged || intervalChanged || invalid;
+      const invalid = daysInvalid || mergedDaysInvalid || intervalInvalid;
+
+      const dirty =
+        daysChanged || mergedDaysChanged || intervalChanged || invalid;
+
       const readOnly = state.writable === false;
       const disabled = readOnly || saving;
 
@@ -204,6 +238,14 @@ window.__ModuleLoader__.load({
 
         if (daysChanged) {
           ops.push({ op: "set", path: ["inactivityDays"], value: days });
+        }
+
+        if (mergedDaysChanged) {
+          ops.push({
+            op: "set",
+            path: ["mergedInactivityDays"],
+            value: mergedDays,
+          });
         }
 
         if (intervalChanged) {
@@ -227,7 +269,11 @@ window.__ModuleLoader__.load({
           );
 
           if (accepted) {
-            setDrafts({ inactivityDays: null, scanIntervalMinutes: null });
+            setDrafts({
+              inactivityDays: null,
+              mergedInactivityDays: null,
+              scanIntervalMinutes: null,
+            });
             setStatus("saved");
           } else {
             setStatus("failed");
@@ -306,6 +352,19 @@ window.__ModuleLoader__.load({
             daysInvalid,
             daysErrorId,
             daysHintId
+          ),
+          field(
+            mergedDaysId,
+            t("mergedInactivityDays"),
+            t("mergedInactivityDaysHint"),
+            t("inactivityDaysInvalid"),
+            mergedDaysText,
+            (text) => {
+              edit("mergedInactivityDays", text);
+            },
+            mergedDaysInvalid,
+            mergedDaysErrorId,
+            mergedDaysHintId
           ),
           field(
             intervalId,

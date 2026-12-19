@@ -4,12 +4,16 @@ import { z } from "zod";
 
 import {
   DEFAULT_INACTIVITY_DAYS,
+  DEFAULT_MERGED_INACTIVITY_DAYS,
   DEFAULT_SCAN_INTERVAL_MINUTES,
   MAX_INACTIVITY_DAYS,
+  MAX_MERGED_INACTIVITY_DAYS,
   MAX_SCAN_INTERVAL_MINUTES,
   MIN_INACTIVITY_DAYS,
+  MIN_MERGED_INACTIVITY_DAYS,
   MIN_SCAN_INTERVAL_MINUTES,
 } from "./lib/auto-archive.js";
+import { allChangeRequestsMerged } from "./lib/change-requests.js";
 import { scanSessions } from "./lib/scan.js";
 
 /** Loader entry name for diagnostics. */
@@ -25,13 +29,19 @@ export const inject = [
   "timer",
 ];
 
-/** Validated plugin configuration; both fields are editable from the Plugins page without a reload. */
+/** Validated plugin configuration; every field is editable from the Plugins page without a reload. */
 export const Config = Schema.object({
   inactivityDays: Schema.number()
     .step(1)
     .min(MIN_INACTIVITY_DAYS)
     .max(MAX_INACTIVITY_DAYS)
     .default(DEFAULT_INACTIVITY_DAYS)
+    .volatile(),
+  mergedInactivityDays: Schema.number()
+    .step(1)
+    .min(MIN_MERGED_INACTIVITY_DAYS)
+    .max(MAX_MERGED_INACTIVITY_DAYS)
+    .default(DEFAULT_MERGED_INACTIVITY_DAYS)
     .volatile(),
   scanIntervalMinutes: Schema.number()
     .step(1)
@@ -49,7 +59,7 @@ const autoArchiveDomain = defineDomain({
   },
 });
 
-const ACTIVITY_KEYS = new Set(["sessionListMetadata"]);
+const ACTIVITY_KEYS = new Set(["sessionListMetadata", "forgeChangeRequests"]);
 
 const describeError = (error) =>
   error instanceof Error ? error.message : String(error);
@@ -64,11 +74,44 @@ const disposeObservation = (observation) => {
   }
 };
 
-const observeActivity = async (ctx, sessionId, signal) => {
+const hasChangeRequestProjection = (ctx) => {
+  try {
+    return ctx.sessionProjections.summaryKeys().has("forgeChangeRequests");
+  } catch {
+    return false;
+  }
+};
+
+const snapshotFromValues = (ctx, values) => ({
+  metadata: values?.sessionListMetadata,
+  changeRequests: hasChangeRequestProjection(ctx)
+    ? values?.forgeChangeRequests
+    : [],
+});
+
+const readLiveSnapshot = (ctx, sessionId) => {
+  const live = ctx.sessions.get(sessionId);
+
+  return live === undefined
+    ? undefined
+    : snapshotFromValues(
+        ctx,
+        ctx.sessionProjections.getProjections(live, ACTIVITY_KEYS).values
+      );
+};
+
+const readCachedSnapshot = (ctx, header) =>
+  snapshotFromValues(
+    ctx,
+    ctx.sessionProjections.getProjectionsFromCache(header, ACTIVITY_KEYS)
+      ?.values
+  );
+
+const observeSnapshot = async (ctx, sessionId, signal) => {
   const live = ctx.sessions.get(sessionId);
 
   if (live !== undefined) {
-    return ctx.sessionQuery.getListMetadata(live);
+    return readLiveSnapshot(ctx, sessionId);
   }
 
   let observation;
@@ -79,7 +122,7 @@ const observeActivity = async (ctx, sessionId, signal) => {
       signal,
     });
 
-    return observation?.projections?.values?.sessionListMetadata;
+    return snapshotFromValues(ctx, observation?.projections?.values);
   } finally {
     if (observation !== undefined) {
       disposeObservation(observation);
@@ -177,19 +220,14 @@ export const apply = async (ctx, config) => {
     try {
       await scanSessions({
         inactivityDays: config.inactivityDays.get(),
+        mergedInactivityDays: config.mergedInactivityDays.get(),
         listSessions: (signal) => ctx.sessionQuery.listSessions(signal),
-        getLiveMetadata: (sessionId) => {
-          const live = ctx.sessions.get(sessionId);
-
-          return live === undefined
-            ? undefined
-            : ctx.sessionQuery.getListMetadata(live);
-        },
-        getCachedMetadata: (header) =>
-          ctx.sessionProjections.getProjectionsFromCache(header, ACTIVITY_KEYS)
-            ?.values?.sessionListMetadata,
-        observeMetadata: (sessionId, signal) =>
-          observeActivity(ctx, sessionId, signal),
+        getLiveSnapshot: (sessionId) => readLiveSnapshot(ctx, sessionId),
+        getCachedSnapshot: (header) => readCachedSnapshot(ctx, header),
+        observeSnapshot: (sessionId, signal) =>
+          observeSnapshot(ctx, sessionId, signal),
+        areAllChangeRequestsMerged: (urls, signal) =>
+          allChangeRequestsMerged(ctx.get("forge"), urls, { signal }),
         getArchivedSessionIds: () => ctx.workspaceRegistry.archivedSessionIds,
         getPinnedSessionIds: () => ctx.workspaceRegistry.pinnedSessionIds,
         getGraceAt: (sessionId) => table.get(sessionId)?.at,

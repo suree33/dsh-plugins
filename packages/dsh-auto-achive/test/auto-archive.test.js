@@ -6,6 +6,7 @@ import {
   lastActivityAt,
   normalizeMetadata,
   shouldArchive,
+  visibleChangeRequestUrls,
 } from "../lib/auto-archive.js";
 
 const NOW = 1_800_000_000_000;
@@ -117,4 +118,89 @@ test("does not archive before the configured day count elapses", () => {
   const almost = metadata({ lastPromptAt: NOW - 3 * DAY_MS + 60_000 });
   assert.equal(decision({ metadata: almost }), false);
   assert.equal(decision({ metadata: almost, inactivityDays: 2 }), true);
+});
+
+test("uses the merged threshold only when all linked change requests are merged", () => {
+  const dayOld = metadata({ lastPromptAt: NOW - DAY_MS });
+  assert.equal(
+    decision({
+      metadata: dayOld,
+      mergedInactivityDays: 1,
+      allChangeRequestsMerged: true,
+    }),
+    true
+  );
+  assert.equal(
+    decision({
+      metadata: metadata({ lastPromptAt: NOW - DAY_MS + 1 }),
+      mergedInactivityDays: 1,
+      allChangeRequestsMerged: true,
+    }),
+    false
+  );
+  assert.equal(
+    decision({
+      metadata: dayOld,
+      mergedInactivityDays: 1,
+      allChangeRequestsMerged: false,
+    }),
+    false
+  );
+});
+
+test("keeps the earlier threshold when the merged period is longer and ignores invalid merged days", () => {
+  const dayOld = metadata({ lastPromptAt: NOW - DAY_MS });
+  assert.equal(
+    decision({
+      metadata: dayOld,
+      inactivityDays: 3,
+      mergedInactivityDays: 10,
+      allChangeRequestsMerged: true,
+    }),
+    false
+  );
+  assert.equal(
+    decision({
+      metadata: metadata({ lastPromptAt: NOW - 3 * DAY_MS }),
+      mergedInactivityDays: 10,
+      allChangeRequestsMerged: true,
+    }),
+    true
+  );
+  assert.equal(
+    decision({
+      metadata: dayOld,
+      mergedInactivityDays: 0,
+      allChangeRequestsMerged: true,
+    }),
+    false
+  );
+  assert.equal(
+    decision({
+      metadata: metadata({ lastPromptAt: NOW - 3 * DAY_MS }),
+      mergedInactivityDays: Number.NaN,
+      allChangeRequestsMerged: true,
+    }),
+    true
+  );
+});
+
+test("lists visible change request URLs and rejects malformed binding data", () => {
+  assert.deepEqual(
+    visibleChangeRequestUrls([
+      { url: "https://example.test/pull/1", dismissed: false },
+      { url: "https://example.test/pull/2", dismissed: true },
+      { url: "https://example.test/pull/3", dismissed: false },
+    ]),
+    ["https://example.test/pull/1", "https://example.test/pull/3"]
+  );
+  assert.deepEqual(visibleChangeRequestUrls([]), []);
+  assert.equal(visibleChangeRequestUrls(undefined), undefined);
+  assert.equal(
+    visibleChangeRequestUrls([
+      { url: "https://example.test/pull/1", dismissed: "no" },
+    ]),
+    undefined
+  );
+  assert.equal(visibleChangeRequestUrls([null]), undefined);
 });
