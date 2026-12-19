@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import {
   DEFAULT_INACTIVITY_DAYS,
@@ -12,7 +11,7 @@ import {
   MIN_SCAN_INTERVAL_MINUTES,
 } from '../lib/auto-archive.js'
 
-const root = dirname(dirname(fileURLToPath(import.meta.url)))
+const root = dirname(import.meta.dirname)
 
 function readJson(relative) {
   return JSON.parse(readFileSync(join(root, relative), 'utf8'))

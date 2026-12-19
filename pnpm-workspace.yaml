@@ -4,3 +4,17 @@ packages:
 # DSH supplies these peer dependencies at runtime. The workspace does not
 # mirror them locally, so tests and checks must stay runnable without them.
 autoInstallPeers: false
+
+# pnpm 12's default minimumReleaseAge (1440 minutes) rejects tsrs 7.1.0 from
+# the frozen lockfile until it ages out. pnpm added these exemptions with the
+# lockfile, so keep them for reproducible CI installs.
+minimumReleaseAgeExclude:
+  - '@tsrs/darwin-arm64@7.1.0'
+  - '@tsrs/darwin-x64@7.1.0'
+  - '@tsrs/linux-arm64-gnu@7.1.0'
+  - '@tsrs/linux-arm64-musl@7.1.0'
+  - '@tsrs/linux-x64-gnu@7.1.0'
+  - '@tsrs/linux-x64-musl@7.1.0'
+  - '@tsrs/win32-arm64@7.1.0'
+  - '@tsrs/win32-x64@7.1.0'
+  - tsrs@7.1.0

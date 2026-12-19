@@ -2,15 +2,22 @@
   "name": "dsh-auto-achive",
   "version": "0.1.0",
   "description": "DeepSeek Harness plugin that automatically archives ordinary sessions after a period without human input.",
+  "keywords": [
+    "archive",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "session"
+  ],
+  "homepage": "https://github.com/suree33/dsh-plugins/tree/main/packages/dsh-auto-achive#readme",
+  "bugs": {
+    "url": "https://github.com/suree33/dsh-plugins/issues"
+  },
   "license": "MIT",
-  "type": "module",
-  "main": "./index.js",
-  "exports": {
-    ".": "./index.js",
-    "./client": "./client.js",
-    "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg",
-    "./package.json": "./package.json"
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/suree33/dsh-plugins.git",
+    "directory": "packages/dsh-auto-achive"
   },
   "files": [
     "index.js",
@@ -22,6 +29,25 @@
     "README.md",
     "LICENSE"
   ],
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check index.js && node --check client.js && node --test",
+    "pack:check": "npm pack --dry-run"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-storage-domain": "^0.3.0-rc.4",
+    "@deepseek-ai/schemastery": ">=3.20.1 <4",
+    "zod": "^4.0.0"
+  },
   "engines": {
     "dsh": "^0.3.0-rc.4",
     "node": ">=20"
@@ -38,31 +64,5 @@
         "@deepseek-ai/dsh-client-ui-settings"
       ]
     }
-  },
-  "scripts": {
-    "test": "node --test",
-    "check": "node --check index.js && node --check client.js && node --test",
-    "pack:check": "npm pack --dry-run"
-  },
-  "peerDependencies": {
-    "@deepseek-ai/dsh-storage-domain": "^0.3.0-rc.4",
-    "@deepseek-ai/schemastery": ">=3.20.1 <4",
-    "zod": "^4.0.0"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/suree33/dsh-plugins.git",
-    "directory": "packages/dsh-auto-achive"
-  },
-  "homepage": "https://github.com/suree33/dsh-plugins/tree/main/packages/dsh-auto-achive#readme",
-  "bugs": {
-    "url": "https://github.com/suree33/dsh-plugins/issues"
-  },
-  "keywords": [
-    "deepseek-harness",
-    "dsh",
-    "dsh-plugin",
-    "session",
-    "archive"
-  ]
+  }
 }

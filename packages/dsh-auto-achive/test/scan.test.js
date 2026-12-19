@@ -34,7 +34,7 @@ function setup() {
     observeMetadata: async () => undefined,
     getArchivedSessionIds: () => [...archived],
     getPinnedSessionIds: () => [...pinned],
-    getGraceAt: id => grace.get(id),
+    getGraceAt: (id) => grace.get(id),
     pruneGrace: async (id, storedAt, lastPromptAt) => {
       pruneCalls.push([id, storedAt, lastPromptAt])
       grace.delete(id)
@@ -44,8 +44,8 @@ function setup() {
       archived.add(id)
     },
     logger: {
-      info: line => infos.push(line),
-      warn: line => warnings.push(line),
+      info: (line) => infos.push(line),
+      warn: (line) => warnings.push(line),
     },
   }
   return { options, archived, pinned, grace, warnings, infos, archiveCalls, pruneCalls }
@@ -84,9 +84,9 @@ test('archives eligible sessions and skips excluded ones', async () => {
     rec('side-1', { origin: 'side' }),
     rec('archived-1'),
   ]
-  t.options.getLiveMetadata = id => liveMeta.get(id)
-  t.options.getCachedMetadata = header => cacheMeta.get(header.id)
-  t.options.observeMetadata = async id => exactMeta.get(id)
+  t.options.getLiveMetadata = (id) => liveMeta.get(id)
+  t.options.getCachedMetadata = (header) => cacheMeta.get(header.id)
+  t.options.observeMetadata = async (id) => exactMeta.get(id)
   t.options.getArchivedSessionIds = () => ['archived-1']
   t.options.getPinnedSessionIds = () => ['pinned-1']
   t.options.archiveSession = async (id) => {
@@ -110,21 +110,15 @@ test('archives eligible sessions and skips excluded ones', async () => {
 
 test('rechecks a stale cache and reads legacy logs when cache metadata is absent', async () => {
   const t = setup()
-  const cacheMeta = new Map([
-    ['stale-cold', act(ago(6))],
-  ])
+  const cacheMeta = new Map([['stale-cold', act(ago(6))]])
   const exactMeta = new Map([
     ['stale-cold', act(ago(1))],
     ['legacy-old', act(ago(5))],
     ['legacy-recent', act(ago(1))],
   ])
-  t.options.listSessions = async () => [
-    rec('stale-cold'),
-    rec('legacy-old'),
-    rec('legacy-recent'),
-  ]
-  t.options.getCachedMetadata = header => cacheMeta.get(header.id)
-  t.options.observeMetadata = async id => exactMeta.get(id)
+  t.options.listSessions = async () => [rec('stale-cold'), rec('legacy-old'), rec('legacy-recent')]
+  t.options.getCachedMetadata = (header) => cacheMeta.get(header.id)
+  t.options.observeMetadata = async (id) => exactMeta.get(id)
 
   const result = await scanSessions(t.options)
   assert.deepEqual(t.archiveCalls, ['legacy-old'])
@@ -140,14 +134,17 @@ test('a projection failure on one session does not stop the remaining scan', asy
     rec('good-cold'),
   ]
   t.options.getLiveMetadata = (id) => {
-    if (id === 'broken-live') throw new Error('projection failed')
+    if (id === 'broken-live') {
+      throw new Error('projection failed')
+    }
     return undefined
   }
-  t.options.getCachedMetadata = header => header.id === 'broken-cold' || header.id === 'good-cold'
-    ? act(ago(4))
-    : undefined
+  t.options.getCachedMetadata = (header) =>
+    header.id === 'broken-cold' || header.id === 'good-cold' ? act(ago(4)) : undefined
   t.options.observeMetadata = async (id) => {
-    if (id === 'broken-cold') throw new Error('observation failed')
+    if (id === 'broken-cold') {
+      throw new Error('observation failed')
+    }
     return act(ago(4))
   }
 
@@ -164,10 +161,7 @@ test('honors manual unarchive grace and prunes a grace superseded by a newer pro
   const t = setup()
   t.grace.set('grace-honored', ago(2))
   t.grace.set('grace-superseded', ago(5))
-  t.options.listSessions = async () => [
-    rec('grace-honored'),
-    rec('grace-superseded'),
-  ]
+  t.options.listSessions = async () => [rec('grace-honored'), rec('grace-superseded')]
   t.options.getCachedMetadata = () => act(ago(4))
   t.options.observeMetadata = async () => act(ago(4))
 
@@ -180,11 +174,7 @@ test('honors manual unarchive grace and prunes a grace superseded by a newer pro
 
 test('active-work skips and archive errors do not stop later sessions', async () => {
   const t = setup()
-  t.options.listSessions = async () => [
-    rec('active-1'),
-    rec('failing-1'),
-    rec('good-1'),
-  ]
+  t.options.listSessions = async () => [rec('active-1'), rec('failing-1'), rec('good-1')]
   t.options.getCachedMetadata = () => act(ago(4))
   t.options.observeMetadata = async () => act(ago(4))
   t.options.archiveSession = async (id) => {
@@ -194,7 +184,9 @@ test('active-work skips and archive errors do not stop later sessions', async ()
       error.name = 'WorkspaceActiveSessionError'
       throw error
     }
-    if (id === 'failing-1') throw new Error('boom')
+    if (id === 'failing-1') {
+      throw new Error('boom')
+    }
   }
 
   const result = await scanSessions(t.options)
@@ -238,13 +230,16 @@ test('caps archived Session ids in the summary log', async () => {
 test('pure rules remain consistent with the scan test clock', () => {
   assert.equal(normalizeMetadata(act(ago(3)))?.lastPromptAt, ago(3))
   assert.equal(lastActivityAt(ago(10), act(ago(4)), ago(2)), ago(2))
-  assert.equal(shouldArchive({
-    header: rec('threshold').header,
-    metadata: act(ago(3)),
-    archived: false,
-    pinned: false,
-    unarchivedAt: undefined,
-    now: NOW,
-    inactivityDays: 3,
-  }), true)
+  assert.equal(
+    shouldArchive({
+      header: rec('threshold').header,
+      metadata: act(ago(3)),
+      archived: false,
+      pinned: false,
+      unarchivedAt: undefined,
+      now: NOW,
+      inactivityDays: 3,
+    }),
+    true,
+  )
 })

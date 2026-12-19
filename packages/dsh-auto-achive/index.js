@@ -72,10 +72,15 @@ function describeError(error) {
  */
 async function observeActivity(ctx, sessionId, signal) {
   const live = ctx.sessions.get(sessionId)
-  if (live !== undefined) return ctx.sessionQuery.getListMetadata(live)
+  if (live !== undefined) {
+    return ctx.sessionQuery.getListMetadata(live)
+  }
   let observation
   try {
-    observation = await ctx.sessionQuery.observeSession(sessionId, { projectionMode: 'all', signal })
+    observation = await ctx.sessionQuery.observeSession(sessionId, {
+      projectionMode: 'all',
+      signal,
+    })
     return observation?.projections?.values?.sessionListMetadata
   } finally {
     if (observation !== undefined) {
@@ -94,10 +99,16 @@ async function observeActivity(ctx, sessionId, signal) {
  * unarchive write is not overwritten.
  */
 async function pruneGrace(table, sessionId, storedAt, lastPromptAt) {
-  if (typeof storedAt !== 'number' || typeof lastPromptAt !== 'number') return
-  if (lastPromptAt < storedAt) return
+  if (typeof storedAt !== 'number' || typeof lastPromptAt !== 'number') {
+    return
+  }
+  if (lastPromptAt < storedAt) {
+    return
+  }
   try {
-    if (table.get(sessionId)?.at === storedAt) await table.delete(sessionId)
+    if (table.get(sessionId)?.at === storedAt) {
+      await table.delete(sessionId)
+    }
   } catch {
     // Cleanup is optional; a failed delete leaves an entry that the next scan retries.
   }
@@ -125,7 +136,9 @@ export async function apply(ctx, config) {
     try {
       await table.put(sessionId, { at: Date.now() })
     } catch (error) {
-      ctx.logger.warn(`auto-archive: could not record unarchive time for session "${sessionId}": ${describeError(error)}`)
+      ctx.logger.warn(
+        `auto-archive: could not record unarchive time for session "${sessionId}": ${describeError(error)}`,
+      )
     }
   })
 
@@ -134,9 +147,13 @@ export async function apply(ctx, config) {
   // write queue, so a later unarchive cannot interleave with this cleanup.
   ctx.on('workspace/session-archived', async ({ sessionId }) => {
     try {
-      if (table.get(sessionId) !== undefined) await table.delete(sessionId)
+      if (table.get(sessionId) !== undefined) {
+        await table.delete(sessionId)
+      }
     } catch (error) {
-      ctx.logger.warn(`auto-archive: could not clear unarchive time for session "${sessionId}": ${describeError(error)}`)
+      ctx.logger.warn(
+        `auto-archive: could not clear unarchive time for session "${sessionId}": ${describeError(error)}`,
+      )
     }
   })
 
@@ -149,7 +166,9 @@ export async function apply(ctx, config) {
   const intervalMs = () => Math.max(1, Math.round(config.scanIntervalMinutes.get() * 60_000))
 
   const arm = (delay) => {
-    if (disposed) return
+    if (disposed) {
+      return
+    }
     if (timer !== undefined) {
       timer()
       timer = undefined
@@ -170,13 +189,15 @@ export async function apply(ctx, config) {
           const live = ctx.sessions.get(sessionId)
           return live === undefined ? undefined : ctx.sessionQuery.getListMetadata(live)
         },
-        getCachedMetadata: (header) => ctx.sessionProjections
-          .getProjectionsFromCache(header, ACTIVITY_KEYS)?.values?.sessionListMetadata,
+        getCachedMetadata: (header) =>
+          ctx.sessionProjections.getProjectionsFromCache(header, ACTIVITY_KEYS)?.values
+            ?.sessionListMetadata,
         observeMetadata: (sessionId, signal) => observeActivity(ctx, sessionId, signal),
         getArchivedSessionIds: () => ctx.workspaceRegistry.archivedSessionIds,
         getPinnedSessionIds: () => ctx.workspaceRegistry.pinnedSessionIds,
         getGraceAt: (sessionId) => table.get(sessionId)?.at,
-        pruneGrace: (sessionId, storedAt, lastPromptAt) => pruneGrace(table, sessionId, storedAt, lastPromptAt),
+        pruneGrace: (sessionId, storedAt, lastPromptAt) =>
+          pruneGrace(table, sessionId, storedAt, lastPromptAt),
         archiveSession: (sessionId) => ctx.workspaceRegistry.archiveSession(sessionId),
         isStopped: () => disposed,
         signal: lifetime.signal,
@@ -199,9 +220,13 @@ export async function apply(ctx, config) {
   }
 
   const startScan = () => {
-    if (disposed || scanning) return
+    if (disposed || scanning) {
+      return
+    }
     active = runCycle().then(
-      () => { active = undefined },
+      () => {
+        active = undefined
+      },
       (error) => {
         active = undefined
         ctx.logger.warn(`auto-archive: scan failed: ${describeError(error)}`)
@@ -212,18 +237,23 @@ export async function apply(ctx, config) {
   // Volatile configuration changes take effect on the next scheduled scan
   // without reloading the plugin. A scan already running reschedules itself.
   ctx.on('loader/volatile-update', () => {
-    if (!scanning && !disposed) arm(intervalMs())
+    if (!scanning && !disposed) {
+      arm(intervalMs())
+    }
   })
 
-  ctx.effect(() => () => {
-    disposed = true
-    lifetime.abort()
-    if (timer !== undefined) {
-      timer()
-      timer = undefined
-    }
-    return active
-  }, 'auto-archive: scanner')
+  ctx.effect(
+    () => () => {
+      disposed = true
+      lifetime.abort()
+      if (timer !== undefined) {
+        timer()
+        timer = undefined
+      }
+      return active
+    },
+    'auto-archive: scanner',
+  )
 
   arm(0)
 }

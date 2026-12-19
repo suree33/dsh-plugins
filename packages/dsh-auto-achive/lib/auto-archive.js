@@ -31,10 +31,17 @@ export const MAX_SCAN_INTERVAL_MINUTES = 1440
  * @returns The usable `{ blank, lastPromptAt }` value, or `undefined` when the value cannot be trusted.
  */
 export function normalizeMetadata(metadata) {
-  if (metadata === null || typeof metadata !== 'object') return undefined
+  if (metadata === null || typeof metadata !== 'object') {
+    return undefined
+  }
   const { blank, lastPromptAt } = metadata
-  if (blank !== true && blank !== false) return undefined
-  if (lastPromptAt !== null && (typeof lastPromptAt !== 'number' || !Number.isFinite(lastPromptAt))) {
+  if (blank !== true && blank !== false) {
+    return undefined
+  }
+  if (
+    lastPromptAt !== null &&
+    (typeof lastPromptAt !== 'number' || !Number.isFinite(lastPromptAt))
+  ) {
     return undefined
   }
   return { blank, lastPromptAt }
@@ -73,14 +80,36 @@ export function lastActivityAt(createdAt, metadata, unarchivedAt) {
  *   whose last activity is at least the configured number of days ago.
  */
 export function shouldArchive({
-  header, metadata, archived, pinned, unarchivedAt, now, inactivityDays,
+  header,
+  metadata,
+  archived,
+  pinned,
+  unarchivedAt,
+  now,
+  inactivityDays,
 }) {
-  if (archived === true || pinned === true) return false
-  if (header === null || typeof header !== 'object') return false
-  if (!isTargetOrigin(header.origin)) return false
+  if (archived === true || pinned === true) {
+    return false
+  }
+  if (header === null || typeof header !== 'object') {
+    return false
+  }
+  if (!isTargetOrigin(header.origin)) {
+    return false
+  }
   const activity = normalizeMetadata(metadata)
-  if (activity === undefined || activity.blank) return false
-  if (typeof now !== 'number' || !Number.isFinite(now)) return false
-  if (typeof inactivityDays !== 'number' || !Number.isFinite(inactivityDays) || inactivityDays <= 0) return false
+  if (activity === undefined || activity.blank) {
+    return false
+  }
+  if (typeof now !== 'number' || !Number.isFinite(now)) {
+    return false
+  }
+  if (
+    typeof inactivityDays !== 'number' ||
+    !Number.isFinite(inactivityDays) ||
+    inactivityDays <= 0
+  ) {
+    return false
+  }
   return now - lastActivityAt(header.createdAt, activity, unarchivedAt) >= inactivityDays * DAY_MS
 }

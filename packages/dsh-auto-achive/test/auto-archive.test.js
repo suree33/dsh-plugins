@@ -1,11 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  DAY_MS,
-  lastActivityAt,
-  normalizeMetadata,
-  shouldArchive,
-} from '../lib/auto-archive.js'
+import { DAY_MS, lastActivityAt, normalizeMetadata, shouldArchive } from '../lib/auto-archive.js'
 
 const NOW = 1_800_000_000_000
 
@@ -40,14 +35,20 @@ test('keeps a session one millisecond short of the threshold', () => {
 
 test('uses creation time when there is no human prompt.', () => {
   const noPrompt = { blank: false, lastPromptAt: null }
-  assert.equal(decision({
-    header: header({ createdAt: NOW - 3 * DAY_MS }),
-    metadata: noPrompt,
-  }), true)
-  assert.equal(decision({
-    header: header({ createdAt: NOW - 3 * DAY_MS + 1 }),
-    metadata: noPrompt,
-  }), false)
+  assert.equal(
+    decision({
+      header: header({ createdAt: NOW - 3 * DAY_MS }),
+      metadata: noPrompt,
+    }),
+    true,
+  )
+  assert.equal(
+    decision({
+      header: header({ createdAt: NOW - 3 * DAY_MS + 1 }),
+      metadata: noPrompt,
+    }),
+    false,
+  )
 })
 
 test('uses the newest of creation time, human prompt, and manual unarchive', () => {

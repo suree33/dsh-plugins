@@ -6,6 +6,15 @@
  * revision-fenced form, so saving writes the user's profile configuration.
  * It uses only React from the browser module table and the host's theme tokens.
  */
+function parseWholeNumber(text, min, max) {
+  const trimmed = text.trim()
+  if (!/^[0-9]+$/.test(trimmed)) {
+    return undefined
+  }
+  const value = Number(trimmed)
+  return Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined
+}
+
 window.__ModuleLoader__.load({
   id: 'dsh-auto-achive',
   factory(require) {
@@ -21,7 +30,8 @@ window.__ModuleLoader__.load({
         unavailable: 'These settings are unavailable in this deployment.',
         readOnly: 'These settings are read-only in this deployment.',
         inactivityDays: 'Inactivity period (days)',
-        inactivityDaysHint: 'Archive after this many full days without activity (last human input, creation, or manual unarchive). 1–365, default 3.',
+        inactivityDaysHint:
+          'Archive after this many full days without activity (last human input, creation, or manual unarchive). 1–365, default 3.',
         inactivityDaysInvalid: 'Enter a whole number from 1 to 365.',
         scanIntervalMinutes: 'Scan interval (minutes)',
         scanIntervalMinutesHint: 'How often to check sessions. 5–1440 minutes, default 60.',
@@ -30,7 +40,8 @@ window.__ModuleLoader__.load({
         saving: 'Saving…',
         saved: 'Settings saved. New values apply from the next scan.',
         saveFailed: 'Could not save settings. Try again.',
-        behaviorNote: 'Auto-archive runs without asking. Pinned sessions, running work, and active schedules are skipped. A manual unarchive starts a fresh grace period. A clean worktree created by the session may be removed when it is archived.',
+        behaviorNote:
+          'Auto-archive runs without asking. Pinned sessions, running work, and active schedules are skipped. A manual unarchive starts a fresh grace period. A clean worktree created by the session may be removed when it is archived.',
       },
       ja: {
         summary: '一定期間活動がない通常セッションを自動でアーカイブします。',
@@ -38,7 +49,8 @@ window.__ModuleLoader__.load({
         unavailable: 'この環境では設定を利用できません。',
         readOnly: 'この環境では設定は読み取り専用です。',
         inactivityDays: '非アクティブ期間（日）',
-        inactivityDaysHint: '最終活動（最後の人間入力・作成時刻・手動アンアーカイブ）からこの日数（丸1日単位）が過ぎたセッションをアーカイブします。1〜365日、既定は3日です。',
+        inactivityDaysHint:
+          '最終活動（最後の人間入力・作成時刻・手動アンアーカイブ）からこの日数（丸1日単位）が過ぎたセッションをアーカイブします。1〜365日、既定は3日です。',
         inactivityDaysInvalid: '1から365までの整数を入力してください。',
         scanIntervalMinutes: 'スキャン間隔（分）',
         scanIntervalMinutesHint: 'セッションを確認する間隔です。5〜1440分、既定は60分です。',
@@ -47,7 +59,8 @@ window.__ModuleLoader__.load({
         saving: '保存中…',
         saved: '設定を保存しました。新しい値は次回のスキャンから反映されます。',
         saveFailed: '設定を保存できませんでした。もう一度お試しください。',
-        behaviorNote: '自動アーカイブは承認なしで実行されます。ピン留めされたセッション、実行中の作業、有効なスケジュールは対象外です。手動でアンアーカイブすると、その時点から新たに猶予期間が始まります。アーカイブ時に、そのセッションが作成したクリーンなworktreeが削除される場合があります。',
+        behaviorNote:
+          '自動アーカイブは承認なしで実行されます。ピン留めされたセッション、実行中の作業、有効なスケジュールは対象外です。手動でアンアーカイブすると、その時点から新たに猶予期間が始まります。アーカイブ時に、そのセッションが作成したクリーンなworktreeが削除される場合があります。',
       },
       zh: {
         summary: '自动归档一段时间内没有活动的普通会话。',
@@ -55,7 +68,8 @@ window.__ModuleLoader__.load({
         unavailable: '此部署无法使用此设置。',
         readOnly: '此部署中的设置为只读。',
         inactivityDays: '非活动期限（天）',
-        inactivityDaysHint: '距最近一次活动（最后一次人工输入、创建或手动取消归档）达到此天数（按整天计）后归档会话。1〜365天，默认3天。',
+        inactivityDaysHint:
+          '距最近一次活动（最后一次人工输入、创建或手动取消归档）达到此天数（按整天计）后归档会话。1〜365天，默认3天。',
         inactivityDaysInvalid: '请输入1到365之间的整数。',
         scanIntervalMinutes: '扫描间隔（分钟）',
         scanIntervalMinutesHint: '检查会话的频率。5〜1440分钟，默认60分钟。',
@@ -64,7 +78,8 @@ window.__ModuleLoader__.load({
         saving: '正在保存…',
         saved: '设置已保存。新值将在下次扫描时生效。',
         saveFailed: '无法保存设置。请重试。',
-        behaviorNote: '自动归档不会请求确认。已置顶的会话、运行中的任务和生效中的计划任务不会被归档。手动取消归档后，会从该时刻重新开始宽限期。归档时可能会删除该会话创建的干净 worktree。',
+        behaviorNote:
+          '自动归档不会请求确认。已置顶的会话、运行中的任务和生效中的计划任务不会被归档。手动取消归档后，会从该时刻重新开始宽限期。归档时可能会删除该会话创建的干净 worktree。',
       },
     }
 
@@ -95,13 +110,6 @@ window.__ModuleLoader__.load({
     const MIN_INTERVAL = 5
     const MAX_INTERVAL = 1440
 
-    function parseWholeNumber(text, min, max) {
-      const trimmed = text.trim()
-      if (!/^[0-9]+$/.test(trimmed)) return undefined
-      const value = Number(trimmed)
-      return Number.isSafeInteger(value) && value >= min && value <= max ? value : undefined
-    }
-
     function AutoArchiveSettings(props) {
       const { t, form, view } = props
       const [drafts, setDrafts] = useState({ inactivityDays: null, scanIntervalMinutes: null })
@@ -115,12 +123,17 @@ window.__ModuleLoader__.load({
       const intervalHintId = `${baseId}-interval-hint`
       const intervalErrorId = `${baseId}-interval-error`
 
-      if (view === 'summary') return t('summary')
+      if (view === 'summary') {
+        return t('summary')
+      }
 
-      const message = (key) => h(React.Fragment, null,
-        h('style', null, CSS),
-        h('p', { className: 'dsh-auto-achive-note', role: 'status' }, t(key)),
-      )
+      const message = (key) =>
+        h(
+          React.Fragment,
+          null,
+          h('style', null, CSS),
+          h('p', { className: 'dsh-auto-achive-note', role: 'status' }, t(key)),
+        )
       const state = form?.state
       if (state?.status === 'loading') {
         return message('loading')
@@ -130,14 +143,15 @@ window.__ModuleLoader__.load({
       }
 
       const value = state.value ?? {}
-      const acceptedDays = typeof value.inactivityDays === 'number' ? value.inactivityDays : DEFAULT_DAYS
-      const acceptedInterval = typeof value.scanIntervalMinutes === 'number'
-        ? value.scanIntervalMinutes
-        : DEFAULT_INTERVAL_MINUTES
+      const acceptedDays =
+        typeof value.inactivityDays === 'number' ? value.inactivityDays : DEFAULT_DAYS
+      const acceptedInterval =
+        typeof value.scanIntervalMinutes === 'number'
+          ? value.scanIntervalMinutes
+          : DEFAULT_INTERVAL_MINUTES
       const daysText = drafts.inactivityDays !== null ? drafts.inactivityDays : String(acceptedDays)
-      const intervalText = drafts.scanIntervalMinutes !== null
-        ? drafts.scanIntervalMinutes
-        : String(acceptedInterval)
+      const intervalText =
+        drafts.scanIntervalMinutes !== null ? drafts.scanIntervalMinutes : String(acceptedInterval)
 
       const days = parseWholeNumber(daysText, MIN_DAYS, MAX_DAYS)
       const interval = parseWholeNumber(intervalText, MIN_INTERVAL, MAX_INTERVAL)
@@ -151,33 +165,47 @@ window.__ModuleLoader__.load({
       const disabled = readOnly || saving
 
       const edit = (field, text) => {
-        setDrafts(current => ({ ...current, [field]: text }))
+        setDrafts((current) => ({ ...current, [field]: text }))
         setStatus(null)
       }
       const onSave = () => {
-        if (readOnly || saving || invalid) return
+        if (readOnly || saving || invalid) {
+          return
+        }
         const ops = []
-        if (daysChanged) ops.push({ op: 'set', path: ['inactivityDays'], value: days })
-        if (intervalChanged) ops.push({ op: 'set', path: ['scanIntervalMinutes'], value: interval })
-        if (ops.length === 0) return
+        if (daysChanged) {
+          ops.push({ op: 'set', path: ['inactivityDays'], value: days })
+        }
+        if (intervalChanged) {
+          ops.push({ op: 'set', path: ['scanIntervalMinutes'], value: interval })
+        }
+        if (ops.length === 0) {
+          return
+        }
         setSaving(true)
         setStatus(null)
-        Promise.resolve().then(() => form.mutate(ops, state.revision)).then((accepted) => {
-          if (accepted) {
-            setDrafts({ inactivityDays: null, scanIntervalMinutes: null })
-            setStatus('saved')
-          } else {
+        Promise.resolve()
+          .then(() => form.mutate(ops, state.revision))
+          .then((accepted) => {
+            if (accepted) {
+              setDrafts({ inactivityDays: null, scanIntervalMinutes: null })
+              setStatus('saved')
+            } else {
+              setStatus('failed')
+            }
+          })
+          .catch(() => {
             setStatus('failed')
-          }
-        }).catch(() => {
-          setStatus('failed')
-        }).finally(() => {
-          setSaving(false)
-        })
+          })
+          .finally(() => {
+            setSaving(false)
+          })
       }
 
       const field = (id, label, hint, error, value, onEdit, invalidField, errorId, hintId) =>
-        h('div', { className: 'dsh-auto-achive-field' },
+        h(
+          'div',
+          { className: 'dsh-auto-achive-field' },
           h('label', { className: 'dsh-auto-achive-label', htmlFor: id }, label),
           h('input', {
             id,
@@ -188,17 +216,27 @@ window.__ModuleLoader__.load({
             disabled,
             'aria-invalid': invalidField || undefined,
             'aria-describedby': invalidField ? errorId : hintId,
-            onChange: (event) => { onEdit(event.target.value) },
+            onChange: (event) => {
+              onEdit(event.target.value)
+            },
           }),
-          h('p', {
-            id: invalidField ? errorId : hintId,
-            className: invalidField ? 'dsh-auto-achive-error' : 'dsh-auto-achive-hint',
-          }, invalidField ? error : hint),
+          h(
+            'p',
+            {
+              id: invalidField ? errorId : hintId,
+              className: invalidField ? 'dsh-auto-achive-error' : 'dsh-auto-achive-hint',
+            },
+            invalidField ? error : hint,
+          ),
         )
 
-      return h(React.Fragment, null,
+      return h(
+        React.Fragment,
+        null,
         h('style', null, CSS),
-        h('div', { className: 'dsh-auto-achive-form' },
+        h(
+          'div',
+          { className: 'dsh-auto-achive-form' },
           readOnly
             ? h('p', { className: 'dsh-auto-achive-note', role: 'status' }, t('readOnly'))
             : null,
@@ -209,7 +247,9 @@ window.__ModuleLoader__.load({
             t('inactivityDaysHint'),
             t('inactivityDaysInvalid'),
             daysText,
-            (text) => { edit('inactivityDays', text) },
+            (text) => {
+              edit('inactivityDays', text)
+            },
             daysInvalid,
             daysErrorId,
             daysHintId,
@@ -220,26 +260,39 @@ window.__ModuleLoader__.load({
             t('scanIntervalMinutesHint'),
             t('scanIntervalMinutesInvalid'),
             intervalText,
-            (text) => { edit('scanIntervalMinutes', text) },
+            (text) => {
+              edit('scanIntervalMinutes', text)
+            },
             intervalInvalid,
             intervalErrorId,
             intervalHintId,
           ),
-          h('div', { className: 'dsh-auto-achive-footer' },
+          h(
+            'div',
+            { className: 'dsh-auto-achive-footer' },
             status !== null
-              ? h('p', {
-                className: status === 'failed'
-                  ? 'dsh-auto-achive-status dsh-auto-achive-status-error'
-                  : 'dsh-auto-achive-status',
-                role: 'status',
-              }, t(status === 'failed' ? 'saveFailed' : 'saved'))
+              ? h(
+                  'p',
+                  {
+                    className:
+                      status === 'failed'
+                        ? 'dsh-auto-achive-status dsh-auto-achive-status-error'
+                        : 'dsh-auto-achive-status',
+                    role: 'status',
+                  },
+                  t(status === 'failed' ? 'saveFailed' : 'saved'),
+                )
               : null,
-            h('button', {
-              type: 'button',
-              className: 'dsh-auto-achive-save',
-              disabled: readOnly || !dirty || invalid || saving,
-              onClick: onSave,
-            }, saving ? t('saving') : t('save')),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dsh-auto-achive-save',
+                disabled: readOnly || !dirty || invalid || saving,
+                onClick: onSave,
+              },
+              saving ? t('saving') : t('save'),
+            ),
           ),
         ),
       )
@@ -249,11 +302,16 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, dictionaries), 'dsh-auto-achive: dictionaries')
-        ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
-          name: 'plugins.row.config',
-          key: 'dsh-auto-achive#auto-archive',
-          locale: NS,
-        }, AutoArchiveSettings))
+        ctx.slots.inject('plugins.row.config', () =>
+          ctx.slots.register(
+            {
+              name: 'plugins.row.config',
+              key: 'dsh-auto-achive#auto-archive',
+              locale: NS,
+            },
+            AutoArchiveSettings,
+          ),
+        )
       },
     }
   },

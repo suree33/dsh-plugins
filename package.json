@@ -3,22 +3,44 @@
   "version": "0.0.0",
   "private": true,
   "description": "Monorepo for DeepSeek Harness plugins published as separate npm packages.",
+  "homepage": "https://github.com/suree33/dsh-plugins#readme",
+  "bugs": {
+    "url": "https://github.com/suree33/dsh-plugins/issues"
+  },
   "license": "MIT",
-  "type": "module",
-  "engines": {
-    "node": ">=20"
-  },
-  "scripts": {
-    "test": "node --test test/*.test.js && pnpm -r --if-present test",
-    "check": "pnpm -r --if-present check && node --test test/*.test.js",
-    "pack:check": "pnpm -r --if-present pack:check"
-  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/suree33/dsh-plugins.git"
   },
-  "homepage": "https://github.com/suree33/dsh-plugins#readme",
-  "bugs": {
-    "url": "https://github.com/suree33/dsh-plugins/issues"
+  "type": "module",
+  "scripts": {
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt --write",
+    "format:check": "oxfmt --check",
+    "test": "node --test test/*.test.js && pnpm -r --if-present test",
+    "check": "pnpm lint && pnpm format:check && pnpm -r --if-present check && node --test test/*.test.js",
+    "pack:check": "pnpm -r --if-present pack:check"
+  },
+  "devDependencies": {
+    "@nkzw/oxlint-config": "^4.2.1",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "tsrs": "^7.1.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12.9.0",
+      "onFail": "download"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "^26.15.0",
+      "onFail": "download"
+    }
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
